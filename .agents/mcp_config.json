@@ -1,34 +1,32 @@
 {
   "mcpServers": {
     "playwright": {
-      "command": "cmd.exe",
+      "command": "npx",
       "args": [
-        "/c",
-        "npx",
         "-y",
-        "@playwright/mcp@latest"
-      ]
+        "@playwright/mcp@latest",
+        "--extension"
+      ],
+      "env": {
+        "PLAYWRIGHT_MCP_EXTENSION_TOKEN": "svKOxvuYV-6p3Kyarrs4MdQRrzl-Kha6hCT8NdmqcNs"
+      }
     },
     "railway": {
       "command": "node",
       "args": [
-        "C:\\Users\\farbo\\Documents\\celebrease\\.agents\\railway_mcp_wrapper.js"
+        "/Users/farbodjahan/Documents/celebrease/.agents/railway_mcp_wrapper.js"
       ]
     },
     "netlify": {
-      "command": "cmd.exe",
+      "command": "npx",
       "args": [
-        "/c",
-        "npx",
         "-y",
         "@netlify/mcp"
       ]
     },
     "stripe": {
-      "command": "cmd.exe",
+      "command": "npx",
       "args": [
-        "/c",
-        "npx",
         "-y",
         "@stripe/mcp"
       ]

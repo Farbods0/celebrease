@@ -164,4 +164,8 @@ export class UpdateSettingsDto {
     @IsBoolean()
     @IsOptional()
     sellerApplicationsOpen?: boolean;
+
+    @IsString()
+    @IsOptional()
+    sellerApplicationNotifyEmail?: string;
 }

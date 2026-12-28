@@ -851,8 +851,9 @@ model SiteSettings {
     maxShippingFee          Float            @default(35)
     newSellerHoldOrders     Int              @default(3)
     payoutDelayDays         Int              @default(3)
-    sellerApplicationsOpen  Boolean          @default(true)
-    updatedAt               DateTime         @updatedAt
+    sellerApplicationsOpen       Boolean          @default(true)
+    sellerApplicationNotifyEmail String           @default("")
+    updatedAt                    DateTime         @updatedAt
 
     @@map("site_settings")
 }

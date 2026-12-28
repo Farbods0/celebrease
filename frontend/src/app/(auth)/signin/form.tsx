@@ -39,7 +39,13 @@ export function SigninForm() {
                             toast.error("Admins must use the admin portal.");
                             router.push("/signin");
                         } else {
-                            window.location.href = "/account";
+                            const params = new URLSearchParams(window.location.search);
+                            const redirect = params.get("redirect");
+                            const safeRedirect =
+                                redirect && redirect.startsWith("/") && !redirect.startsWith("//")
+                                    ? redirect
+                                    : "/account";
+                            window.location.href = safeRedirect;
                         }
                     },
                     onError: (ctx) => {

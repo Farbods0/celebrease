@@ -1,3 +1,4 @@
+import { EmailService } from "@/common/services/email.service";
 import { PrismaService } from "@/common/services/prisma.service";
 import { Prisma } from "@/generated/prisma/client";
 import { KitTier, OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
@@ -32,6 +33,7 @@ export class SellerService {
         private readonly prisma: PrismaService,
         private readonly stripe: StripeService,
         private readonly config: ConfigService,
+        private readonly email: EmailService,
     ) {}
 
     private async getSettings() {
@@ -133,7 +135,7 @@ export class SellerService {
             slug = `${baseSlug}-${randomBytes(2).toString("hex")}`;
         }
 
-        return this.prisma.seller.create({
+        const seller = await this.prisma.seller.create({
             data: {
                 userId,
                 type: dto.type,
@@ -147,6 +149,67 @@ export class SellerService {
                 state: dto.state.trim(),
                 status: "PENDING",
             },
+        });
+
+        void this.notifyNewSellerApplication(seller, settings).catch((err) => {
+            this.logger.warn(`Failed to send seller application notification: ${err instanceof Error ? err.message : String(err)}`);
+        });
+
+        return seller;
+    }
+
+    private async notifyNewSellerApplication(
+        seller: {
+            userId: string;
+            displayName: string;
+            type: string;
+            city: string;
+            state: string;
+            postalCode: string;
+            phone: string;
+        },
+        settings: { sellerApplicationNotifyEmail: string; supportEmail: string },
+    ) {
+        const applicant = await this.prisma.user.findUnique({
+            where: { id: seller.userId },
+            select: { email: true },
+        });
+
+        let recipients = settings.sellerApplicationNotifyEmail
+            .split(",")
+            .map((e) => e.trim())
+            .filter(Boolean);
+
+        if (recipients.length === 0 && settings.supportEmail?.trim()) {
+            recipients = [settings.supportEmail.trim()];
+        }
+        if (recipients.length === 0) {
+            const admins = await this.prisma.user.findMany({
+                where: { role: "superadmin" },
+                select: { email: true },
+            });
+            recipients = admins.map((a) => a.email).filter(Boolean);
+        }
+
+        if (recipients.length === 0) return;
+
+        const clientOrigins = (this.config.get<string>("client") || "").split(",").map((s) => s.trim());
+        const adminUrl = clientOrigins.find((u) => u.includes("admin")) || "https://admin.celebrease.com";
+
+        this.logger.log(`[MARKETPLACE] New seller application "${seller.displayName}" (${seller.city}, ${seller.state}) -> notifying ${recipients.join(", ")}`);
+
+        await this.email.sendSellerApplicationNotification({
+            to: recipients,
+            seller: {
+                displayName: seller.displayName,
+                type: seller.type,
+                city: seller.city,
+                state: seller.state,
+                postalCode: seller.postalCode,
+                phone: seller.phone,
+                applicantEmail: applicant?.email ?? "unknown",
+            },
+            adminUrl,
         });
     }
 

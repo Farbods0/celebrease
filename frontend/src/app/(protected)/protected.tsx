@@ -2,19 +2,23 @@
 
 import { Spinner } from "@/components/ui/spinner";
 import { auth } from "@/lib/auth";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { toast } from "sonner";
 
 export function Protected({ children }: { children: React.ReactNode }) {
     const router = useRouter();
+    const pathname = usePathname();
     const { data, isPending } = auth.useSession();
 
     useEffect(() => {
         if (isPending) return;
 
         if (!data?.user) {
-            router.replace("/signin");
+            const search = typeof window !== "undefined" ? window.location.search : "";
+            const next = `${pathname || "/"}${search}`;
+            const target = next && next !== "/" ? `/signin?redirect=${encodeURIComponent(next)}` : "/signin";
+            router.replace(target);
         // } else if (!data.user.emailVerified) {
         //     const params = new URLSearchParams({ user: data.user.email, type: "signup" });
         //     router.replace(`/verification?${params.toString()}`);

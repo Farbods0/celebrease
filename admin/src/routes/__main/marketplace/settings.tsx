@@ -69,6 +69,7 @@ function MarketplaceSettingsPage() {
     const [marketplaceEnabled, setMarketplaceEnabled] = useState(false);
     const [marketplaceScope, setMarketplaceScope] = useState<MarketplaceScope>("LOCAL");
     const [sellerApplicationsOpen, setSellerApplicationsOpen] = useState(true);
+    const [notifyEmailInput, setNotifyEmailInput] = useState("");
     const [commissionPctInput, setCommissionPctInput] = useState("10");
     const [buyerFeePctInput, setBuyerFeePctInput] = useState("5");
     const [buyerFeeMinInput, setBuyerFeeMinInput] = useState("2.99");
@@ -86,6 +87,7 @@ function MarketplaceSettingsPage() {
         setMarketplaceEnabled(s.marketplaceEnabled);
         setMarketplaceScope(s.marketplaceScope);
         setSellerApplicationsOpen(s.sellerApplicationsOpen);
+        setNotifyEmailInput(s.sellerApplicationNotifyEmail || "");
         setCommissionPctInput(String(Math.round(s.sellerCommissionPct * 1000) / 10));
         setBuyerFeePctInput(String(Math.round(s.buyerFeePct * 1000) / 10));
         setBuyerFeeMinInput(String(s.buyerFeeMin));
@@ -262,7 +264,7 @@ function MarketplaceSettingsPage() {
                         </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b">
                         <div>
                             <div className="font-semibold text-sm">Seller Applications Open</div>
                             <div className="text-xs text-muted-foreground">
@@ -277,6 +279,36 @@ function MarketplaceSettingsPage() {
                             }}
                             aria-label="Seller Applications Open"
                         />
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                        <div className="flex-1 max-w-md space-y-1">
+                            <label htmlFor="seller-notify-email" className="font-semibold text-sm block">
+                                Seller Application Notification Email
+                            </label>
+                            <div className="text-xs text-muted-foreground">
+                                Applications always appear in <strong>Marketplace → Sellers</strong>. Enter an email (or comma-separated emails) to also receive alerts—defaults to Support Email / Superadmin if blank.
+                            </div>
+                            <Input
+                                id="seller-notify-email"
+                                type="text"
+                                placeholder="e.g. farbods0@gmail.com"
+                                value={notifyEmailInput}
+                                onChange={(e) => setNotifyEmailInput(e.target.value)}
+                            />
+                        </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            disabled={saveSettingsMutation.isPending}
+                            onClick={() =>
+                                saveSettingsMutation.mutate({
+                                    sellerApplicationNotifyEmail: notifyEmailInput.trim(),
+                                })
+                            }
+                        >
+                            Save Email
+                        </Button>
                     </div>
                 </div>
             </div>

@@ -44,6 +44,7 @@ export type ApiSiteSettings = {
     newSellerHoldOrders: number;
     payoutDelayDays: number;
     sellerApplicationsOpen: boolean;
+    sellerApplicationNotifyEmail: string;
     updatedAt: string;
 };
 

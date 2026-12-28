@@ -25,7 +25,12 @@ export default function Navbar() {
     useHydrateLoves(!!data?.user);
 
     const visibleLinks = marketplaceEnabled
-        ? [...navLinks, { label: "Become a Seller", href: "/sell" }]
+        ? [
+              ...navLinks.slice(0, 2),
+              { label: "Marketplace", href: "/marketplace" },
+              ...navLinks.slice(2),
+              { label: "Become a Seller", href: "/sell" },
+          ]
         : navLinks;
 
     const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));

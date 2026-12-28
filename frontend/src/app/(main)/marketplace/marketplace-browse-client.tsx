@@ -38,26 +38,11 @@ export function MarketplaceBrowseClient({
     const [zipInput, setZipInput] = useState("");
     const [appliedZip, setAppliedZip] = useState("");
 
-    const isDefaultFilter = !holidayId && !tier && !appliedZip;
-
-    const { data: holidaysData } = useQuery({
-        queryKey: ["holidays", "all"],
-        queryFn: () => getHolidays(),
-        initialData: { items: initialHolidays },
-        staleTime: 5 * 60 * 1000,
-        enabled,
-    });
-
     const { data: kitsData, isFetching } = useQuery({
-        queryKey: ["marketplace", "kits", "browse", { holidayId, tier, zip: appliedZip }],
-        queryFn: () =>
-            getMarketplaceKits({
-                ...(holidayId ? { holidayId } : {}),
-                ...(tier ? { tier } : {}),
-                ...(appliedZip ? { zip: appliedZip } : {}),
-            }),
-        initialData: isDefaultFilter ? { items: initialKits } : undefined,
-        staleTime: 30 * 1000,
+        queryKey: ["marketplace", "kits", "browse", { zip: appliedZip }],
+        queryFn: () => getMarketplaceKits(appliedZip ? { zip: appliedZip } : undefined),
+        initialData: !appliedZip ? { items: initialKits } : undefined,
+        staleTime: 60 * 1000,
         enabled,
     });
 
@@ -99,8 +84,12 @@ export function MarketplaceBrowseClient({
         );
     }
 
-    const kits: MarketplaceKit[] = kitsData?.items ?? [];
-    const holidays = holidaysData?.items ?? [];
+    const kits: MarketplaceKit[] = (kitsData?.items ?? []).filter((kit) => {
+        if (holidayId && kit.holidayId !== holidayId) return false;
+        if (tier && kit.tier !== tier) return false;
+        return true;
+    });
+    const holidays = initialHolidays;
     const regionNames =
         config?.scope === "LOCAL" && config.regions?.length
             ? config.regions.map((r) => r.name).join(" & ")

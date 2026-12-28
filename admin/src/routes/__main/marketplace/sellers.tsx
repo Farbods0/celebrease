@@ -31,7 +31,7 @@ import type {ApiSeller, SellerStatus} from "@/lib/api/marketplace";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { CheckCircle2, Eye, MapPin, Phone, ShieldAlert, Store, XCircle } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/__main/marketplace/sellers")({
@@ -52,6 +52,13 @@ const STATUS_PILL: Record<SellerStatus, { label: string; cls: string }> = {
     APPROVED: { label: "Approved", cls: "st-deliv" },
     REJECTED: { label: "Rejected", cls: "st-cancelled" },
     SUSPENDED: { label: "Suspended", cls: "st-return-in-transit" },
+};
+
+const MODERATION_PILL: Record<string, { label: string; cls: string }> = {
+    DRAFT: { label: "Draft", cls: "st-inspect" },
+    PENDING_REVIEW: { label: "Pending Review", cls: "st-pend" },
+    APPROVED: { label: "Approved", cls: "st-deliv" },
+    REJECTED: { label: "Rejected", cls: "st-cancelled" },
 };
 
 function formatCurrency(val?: number | string | null) {
@@ -225,7 +232,7 @@ function SellersPage() {
                         background: "#fff",
                     }}
                 >
-                    <div className="seg" role="tablist" aria-label="Seller status filter">
+                    <div className="seg" role="tablist" aria-label="Seller status filter" style={{ flexWrap: "wrap" }}>
                         {STATUS_TABS.map((t) => (
                             <button
                                 key={t.value}
@@ -409,16 +416,35 @@ function SellersPage() {
                                             </div>
                                             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: "var(--ink-muted)" }}>
                                                 <span>Orders: <b>{s.completedOrders}</b></span>
-                                                <span>Stripe: <b>{s.payoutsEnabled ? "Ready" : "Pending"}</b></span>
+                                                <span>Stripe: <b>{s.payoutsEnabled ? "Ready" : s.stripeAccountId ? "Onboarding" : "Not connected"}</b></span>
                                             </div>
                                             <div style={{ display: "flex", gap: 8 }}>
                                                 <Button size="xs" variant="outline" className="flex-1" onClick={() => setSelectedSellerId(s.id)}>
                                                     View details
                                                 </Button>
                                                 {s.status === "PENDING" && (
-                                                    <Button size="xs" className="flex-1" onClick={() => handleApprove(s)}>
-                                                        Approve
-                                                    </Button>
+                                                    <>
+                                                        <Button
+                                                            size="xs"
+                                                            className="flex-1"
+                                                            disabled={updateMutation.isPending}
+                                                            onClick={() => handleApprove(s)}
+                                                        >
+                                                            Approve
+                                                        </Button>
+                                                        <Button
+                                                            size="xs"
+                                                            variant="destructive"
+                                                            className="flex-1"
+                                                            disabled={updateMutation.isPending}
+                                                            onClick={() => {
+                                                                setRejectTarget(s);
+                                                                setRejectReason("");
+                                                            }}
+                                                        >
+                                                            Reject
+                                                        </Button>
+                                                    </>
                                                 )}
                                             </div>
                                         </div>
@@ -500,8 +526,8 @@ function SellersPage() {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleSuspendConfirm}>
-                            Suspend Seller
+                        <AlertDialogAction disabled={updateMutation.isPending} onClick={handleSuspendConfirm}>
+                            {updateMutation.isPending ? "Suspending…" : "Suspend Seller"}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
@@ -532,6 +558,10 @@ function SellerDetailContent({
             ? String(Math.round(Number(seller.commissionOverride) * 10000) / 100)
             : "";
     const [commissionPct, setCommissionPct] = useState(initialPct);
+
+    useEffect(() => {
+        setCommissionPct(initialPct);
+    }, [seller.id, initialPct]);
 
     const pill = STATUS_PILL[seller.status];
     const kits = seller.kits ?? [];
@@ -659,28 +689,26 @@ function SellerDetailContent({
                         </div>
                     ) : (
                         <div className="space-y-2">
-                            {kits.map((k) => (
-                                <div key={k.id} className="rounded-lg border p-3 flex items-center justify-between gap-3">
-                                    <div className="min-w-0">
-                                        <div className="text-sm font-semibold truncate">{k.title || `${k.tier} Kit`}</div>
-                                        <div className="text-xs text-muted-foreground">
-                                            {k.holiday?.name ? `${k.holiday.name} · ` : ""}
-                                            {k.tier} · 30d {formatCurrency(k.price30Day)} / 60d {formatCurrency(k.price60Day)}
+                            {kits.map((k) => {
+                                const modPill = MODERATION_PILL[k.moderationStatus] ?? {
+                                    label: k.moderationStatus,
+                                    cls: "st-pend",
+                                };
+                                return (
+                                    <div key={k.id} className="rounded-lg border p-3 flex items-center justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <div className="text-sm font-semibold truncate">{k.title || `${k.tier} Kit`}</div>
+                                            <div className="text-xs text-muted-foreground">
+                                                {k.holiday?.name ? `${k.holiday.name} · ` : ""}
+                                                {k.tier} · 30d {formatCurrency(k.price30Day)} / 60d {formatCurrency(k.price60Day)}
+                                            </div>
                                         </div>
+                                        <span className={`status ${modPill.cls}`}>
+                                            {modPill.label}
+                                        </span>
                                     </div>
-                                    <span
-                                        className={`status ${
-                                            k.moderationStatus === "APPROVED"
-                                                ? "st-deliv"
-                                                : k.moderationStatus === "REJECTED"
-                                                  ? "st-cancelled"
-                                                  : "st-pend"
-                                        }`}
-                                    >
-                                        {k.moderationStatus}
-                                    </span>
-                                </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </div>

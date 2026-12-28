@@ -170,7 +170,7 @@ function PayoutsPage() {
                         background: "#fff",
                     }}
                 >
-                    <div className="seg" role="tablist" aria-label="Payout status filter">
+                    <div className="seg" role="tablist" aria-label="Payout status filter" style={{ flexWrap: "wrap" }}>
                         {FILTER_TABS.map((t) => (
                             <button
                                 key={t.value}
@@ -224,7 +224,10 @@ function PayoutsPage() {
                                         </tr>
                                     ) : (
                                         payouts.map((p) => {
-                                            const pill = PAYOUT_PILL[p.payoutStatus];
+                                            const pill = PAYOUT_PILL[p.payoutStatus] ?? {
+                                                label: p.payoutStatus,
+                                                cls: "st-pend",
+                                            };
                                             const releasable = canRelease(p.payoutStatus);
                                             return (
                                                 <tr key={p.id}>
@@ -283,7 +286,10 @@ function PayoutsPage() {
                                 </p>
                             ) : (
                                 payouts.map((p) => {
-                                    const pill = PAYOUT_PILL[p.payoutStatus];
+                                    const pill = PAYOUT_PILL[p.payoutStatus] ?? {
+                                        label: p.payoutStatus,
+                                        cls: "st-pend",
+                                    };
                                     return (
                                         <div
                                             key={p.id}
@@ -307,7 +313,7 @@ function PayoutsPage() {
                                                 <span>Commission: {money(p.platformCommission)}</span>
                                             </div>
                                             {canRelease(p.payoutStatus) && (
-                                                <Button size="xs" onClick={() => setReleaseTarget(p)}>
+                                                <Button size="xs" disabled={releaseMutation.isPending} onClick={() => setReleaseTarget(p)}>
                                                     <Send className="size-3.5" /> Release Payout
                                                 </Button>
                                             )}

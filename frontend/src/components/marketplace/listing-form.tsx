@@ -71,6 +71,7 @@ export function ListingForm({ existingKit }: { existingKit?: SellerKit }) {
     );
 
     const [submitting, setSubmitting] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
 
     const band = useMemo(
         () => config?.pricingBands?.find((b) => b.tier === tier) ?? null,
@@ -125,12 +126,19 @@ export function ListingForm({ existingKit }: { existingKit?: SellerKit }) {
             errs.sellerStock = "Stock must be at least 1.";
         }
 
+        if (offersLocalDelivery && localDeliveryRadiusMiles !== "") {
+            const rad = Number(localDeliveryRadiusMiles);
+            if (Number.isNaN(rad) || rad < 1) {
+                errs.localDeliveryRadiusMiles = "Radius must be at least 1 mile.";
+            }
+        }
+
         if (!offersShipping && !offersPickup && !offersLocalDelivery) {
             errs.fulfillment = "Select at least one fulfillment option.";
         }
 
         return errs;
-    }, [band, tier, price30, price60, deposit, sellerStock, offersShipping, shippingFee, maxShippingFee, offersPickup, offersLocalDelivery, localDeliveryFee]);
+    }, [band, tier, price30, price60, deposit, sellerStock, offersShipping, shippingFee, maxShippingFee, offersPickup, offersLocalDelivery, localDeliveryFee, localDeliveryRadiusMiles]);
 
     const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
@@ -155,25 +163,36 @@ export function ListingForm({ existingKit }: { existingKit?: SellerKit }) {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        setFormError(null);
         if (!holidayId) {
-            toast.error("Please select a holiday.");
+            const msg = "Please select a holiday.";
+            setFormError(msg);
+            toast.error(msg);
             return;
         }
         if (!title.trim() || !description.trim()) {
-            toast.error("Please enter a title and description.");
+            const msg = "Please enter a title and description.";
+            setFormError(msg);
+            toast.error(msg);
             return;
         }
         if (images.length === 0) {
-            toast.error("Please upload at least one product image.");
+            const msg = "Please upload at least one product image.";
+            setFormError(msg);
+            toast.error(msg);
             return;
         }
         const cleanedItems = includedItems.map((s) => s.trim()).filter(Boolean);
         if (cleanedItems.length === 0) {
-            toast.error("Please add at least one included item.");
+            const msg = "Please add at least one included item.";
+            setFormError(msg);
+            toast.error(msg);
             return;
         }
         if (Object.keys(validationErrors).length > 0) {
-            toast.error(Object.values(validationErrors)[0]);
+            const msg = Object.values(validationErrors)[0];
+            setFormError(msg);
+            toast.error(msg);
             return;
         }
 
@@ -334,12 +353,12 @@ export function ListingForm({ existingKit }: { existingKit?: SellerKit }) {
                 <div className="flex flex-wrap gap-3">
                     {images.map((url, idx) => (
                         <div key={idx} className="relative size-24 rounded-xl overflow-hidden border bg-muted group">
-                            <img src={resolveImageUrl(url)} alt="" className="w-full h-full object-cover" />
+                            <img src={resolveImageUrl(url)} alt={`Listing photo ${idx + 1}`} className="w-full h-full object-cover" />
                             <button
                                 type="button"
                                 onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                                className="absolute top-1 right-1 size-6 rounded-full bg-black/70 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                                aria-label="Remove image"
+                                className="absolute top-1 right-1 size-6 rounded-full bg-black/75 text-white text-xs flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                                aria-label={`Remove photo ${idx + 1}`}
                             >
                                 ✕
                             </button>
@@ -515,11 +534,18 @@ export function ListingForm({ existingKit }: { existingKit?: SellerKit }) {
                                     onChange={(e) => setLocalDeliveryRadiusMiles(e.target.value)}
                                     className="w-full h-10 px-3 rounded-xl border bg-background text-sm"
                                 />
+                                {validationErrors.localDeliveryRadiusMiles && <p className="text-xs text-destructive">{validationErrors.localDeliveryRadiusMiles}</p>}
                             </div>
                         </div>
                     )}
                 </div>
             </div>
+
+            {formError && (
+                <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                    {formError}
+                </div>
+            )}
 
             <div className="flex items-center justify-end gap-3 pt-2">
                 <Link

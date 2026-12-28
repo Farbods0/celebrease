@@ -1,7 +1,7 @@
 "use client";
 
 import { useMarketplaceConfig } from "@/hooks/use-marketplace-config";
-import { getMarketplaceKits, KitTier } from "@/lib/api";
+import { getMarketplaceKits, KitTier, MarketplaceKit } from "@/lib/api";
 import { resolveImageUrl } from "@/lib/api/base";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
@@ -15,15 +15,19 @@ const TIER_LABEL: Record<KitTier, string> = {
 export function LocalSellersSection({
     holidayId,
     holidayName,
+    initialKits,
 }: {
     holidayId: string;
     holidayName: string;
+    initialKits?: MarketplaceKit[];
 }) {
     const { config, enabled } = useMarketplaceConfig();
 
     const { data, isLoading } = useQuery({
         queryKey: ["marketplace", "kits", { holidayId }],
         queryFn: () => getMarketplaceKits({ holidayId }),
+        initialData: initialKits !== undefined ? { items: initialKits } : undefined,
+        staleTime: 30 * 1000,
         enabled,
     });
 
@@ -59,6 +63,7 @@ export function LocalSellersSection({
                     <span className="eyebrow">Community Marketplace</span>
                     <h2
                         id="local-sellers-heading"
+                        className="text-foreground"
                         style={{
                             fontSize: "clamp(1.5rem, 2.8vw, 2.1rem)",
                             marginTop: 4,
@@ -67,24 +72,14 @@ export function LocalSellersSection({
                         From Local Sellers
                     </h2>
                     {regionLabel && (
-                        <p
-                            style={{
-                                fontSize: 13.5,
-                                color: "var(--cb-ink-muted)",
-                                marginTop: 4,
-                            }}
-                        >
+                        <p className="text-sm text-muted-foreground mt-1">
                             Currently available in {regionLabel}
                         </p>
                     )}
                 </div>
                 <Link
                     href="/sell"
-                    style={{
-                        color: "var(--cb-purple)",
-                        fontSize: 14,
-                        fontWeight: 600,
-                    }}
+                    className="text-sm font-semibold text-primary hover:underline"
                 >
                     List your {holidayName} kit →
                 </Link>
@@ -109,8 +104,7 @@ export function LocalSellersSection({
                             <Link
                                 key={kit.id}
                                 href={`/marketplace/kits/${kit.id}`}
-                                className="group rounded-[22px] border overflow-hidden bg-white dark:bg-card transition-all hover:-translate-y-1 hover:shadow-lg flex flex-col"
-                                style={{ borderColor: "var(--cb-line)" }}
+                                className="group rounded-[22px] border border-border overflow-hidden bg-white dark:bg-card transition-all hover:-translate-y-1 hover:shadow-lg flex flex-col"
                             >
                                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
                                     {thumb ? (
@@ -120,10 +114,7 @@ export function LocalSellersSection({
                                             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                                         />
                                     ) : (
-                                        <div
-                                            className="w-full h-full flex items-center justify-center text-3xl"
-                                            style={{ background: "var(--cb-lavender)" }}
-                                        >
+                                        <div className="w-full h-full flex items-center justify-center text-3xl bg-muted">
                                             🎁
                                         </div>
                                     )}
@@ -140,33 +131,27 @@ export function LocalSellersSection({
 
                                 <div className="p-4 flex flex-col gap-2 flex-1 justify-between">
                                     <div>
-                                        <div
-                                            className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full mb-2"
-                                            style={{
-                                                background: "var(--cb-lavender)",
-                                                color: "var(--cb-ink-muted)",
-                                            }}
-                                        >
+                                        <div className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full mb-2 bg-primary/10 text-muted-foreground">
                                             Sold by {kit.seller.displayName} · {kit.seller.city}
                                         </div>
                                         <h3
-                                            className="text-lg font-bold leading-snug line-clamp-2"
+                                            className="text-lg font-bold leading-snug line-clamp-2 text-foreground"
                                             style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
                                         >
                                             {title}
                                         </h3>
                                     </div>
 
-                                    <div className="flex items-baseline justify-between pt-2 border-t" style={{ borderColor: "var(--cb-line)" }}>
+                                    <div className="flex items-baseline justify-between pt-2 border-t border-border">
                                         <div>
-                                            <span className="text-lg font-bold" style={{ color: "var(--cb-ink)" }}>
+                                            <span className="text-lg font-bold text-foreground">
                                                 ${Number(kit.price30Day)}
                                             </span>
-                                            <span className="text-xs ml-1" style={{ color: "var(--cb-ink-muted)" }}>
+                                            <span className="text-xs ml-1 text-muted-foreground">
                                                 / 30 days
                                             </span>
                                         </div>
-                                        <span className="text-xs font-semibold" style={{ color: "var(--cb-purple)" }}>
+                                        <span className="text-xs font-semibold text-primary">
                                             View kit →
                                         </span>
                                     </div>

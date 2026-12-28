@@ -2,14 +2,17 @@
 
 import { MarketplaceGate } from "@/components/marketplace/marketplace-gate";
 import { Spinner } from "@/components/ui/spinner";
+import { useMarketplaceConfig } from "@/hooks/use-marketplace-config";
 import { applyAsSeller, getSellerMe, SellerType } from "@/lib/api";
 import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 function SellerApplyContent() {
     const router = useRouter();
+    const { config } = useMarketplaceConfig();
     const { data: existingSeller, isLoading } = useQuery({
         queryKey: ["seller", "me"],
         queryFn: getSellerMe,
@@ -25,6 +28,7 @@ function SellerApplyContent() {
     const [city, setCity] = useState("");
     const [state, setState] = useState("");
     const [submitting, setSubmitting] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
 
     useEffect(() => {
         if (existingSeller) {
@@ -40,14 +44,43 @@ function SellerApplyContent() {
         );
     }
 
+    if (config && config.applicationsOpen === false) {
+        return (
+            <main className="flex-1 max-w-2xl w-full mx-auto px-6 py-12">
+                <div className="rounded-[24px] border bg-card p-6 sm:p-8 shadow-sm space-y-4 text-center">
+                    <h1 className="text-2xl font-bold" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                        Seller Applications Are Paused
+                    </h1>
+                    <p className="text-sm text-muted-foreground">
+                        We&apos;re currently onboarding our latest batch of founding sellers. Check back soon!
+                    </p>
+                    <Link href="/sell" className="inline-block text-sm font-semibold text-primary hover:underline">
+                        ← Back to Sell on CeleBrease
+                    </Link>
+                </div>
+            </main>
+        );
+    }
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        setFormError(null);
         if (!displayName.trim() || !phone.trim() || !postalCode.trim() || !city.trim() || !state.trim()) {
-            toast.error("Please fill in all required fields.");
+            const msg = "Please fill in all required fields.";
+            setFormError(msg);
+            toast.error(msg);
+            return;
+        }
+        if (state.trim().length !== 2) {
+            const msg = "Please enter a 2-letter state abbreviation (e.g. CA).";
+            setFormError(msg);
+            toast.error(msg);
             return;
         }
         if (type === "BUSINESS" && !businessName.trim()) {
-            toast.error("Please enter your business name.");
+            const msg = "Please enter your business name.";
+            setFormError(msg);
+            toast.error(msg);
             return;
         }
 
@@ -63,10 +96,12 @@ function SellerApplyContent() {
                 city: city.trim(),
                 state: state.trim().toUpperCase(),
             });
-            toast.success("Application submitted! We'll review it shortly.");
+            toast.success("Application submitted! Prepare draft listings while we review.");
             router.push("/sell/dashboard");
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Failed to submit application");
+            const msg = err instanceof Error ? err.message : "Failed to submit application";
+            setFormError(msg);
+            toast.error(msg);
         } finally {
             setSubmitting(false);
         }
@@ -76,19 +111,30 @@ function SellerApplyContent() {
         <main className="flex-1 max-w-2xl w-full mx-auto px-6 py-12">
             <div className="rounded-[24px] border bg-card p-6 sm:p-8 shadow-sm space-y-6">
                 <div className="space-y-2">
-                    <span className="text-xs font-bold uppercase tracking-widest text-primary">Seller Application</span>
+                    <span className="text-xs font-bold uppercase tracking-widest text-primary">Founding Seller Application · $0 Listing Fees</span>
                     <h1 className="text-3xl font-bold" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
                         Apply to Sell on CeleBrease
                     </h1>
                     <p className="text-sm text-muted-foreground">
-                        Tell us about yourself or your décor business. Once approved, you can list kits and connect Stripe payouts.
+                        Individuals and businesses are both welcome. After submitting, you can immediately prepare draft listings and connect Stripe payouts while we review your application.
                     </p>
+                    {config?.scope === "LOCAL" && (config.regions?.length ?? 0) > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                            Active local-first regions: {config.regions.map((r) => r.name).join(" · ")}
+                        </p>
+                    )}
                 </div>
+
+                {formError && (
+                    <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                        {formError}
+                    </div>
+                )}
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <div className="space-y-2">
                         <label className="text-sm font-semibold">Seller Type</label>
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             {(["INDIVIDUAL", "BUSINESS"] as const).map((t) => (
                                 <button
                                     key={t}

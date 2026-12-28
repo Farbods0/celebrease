@@ -1,3 +1,4 @@
+import { MarketplaceModule } from "@/marketplace/marketplace.module";
 import { SellerController } from "@/seller/seller.controller";
 import { SellerService } from "@/seller/seller.service";
 import { UploadModule } from "@/upload/upload.module";
@@ -11,6 +12,7 @@ const marketplaceUploadDir = join(process.cwd(), "uploads", "marketplace");
 
 @Module({
     imports: [
+        MarketplaceModule,
         UploadModule,
         MulterModule.register({
             storage: diskStorage({

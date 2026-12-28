@@ -35,6 +35,13 @@ const FILTER_TABS: { label: string; value: ModerationStatus | "ALL" }[] = [
     { label: "All", value: "ALL" },
 ];
 
+const MODERATION_PILL: Record<ModerationStatus, { label: string; cls: string }> = {
+    DRAFT: { label: "Draft", cls: "st-inspect" },
+    PENDING_REVIEW: { label: "Pending Review", cls: "st-pend" },
+    APPROVED: { label: "Approved", cls: "st-deliv" },
+    REJECTED: { label: "Rejected", cls: "st-cancelled" },
+};
+
 function money(v?: number | string | null) {
     const n = Number(v ?? 0);
     return Number.isFinite(n) ? `$${n.toFixed(2)}` : "$0.00";
@@ -137,7 +144,7 @@ function ListingReviewPage() {
                         background: "#fff",
                     }}
                 >
-                    <div className="seg" role="tablist" aria-label="Listing moderation status">
+                    <div className="seg" role="tablist" aria-label="Listing moderation status" style={{ flexWrap: "wrap" }}>
                         {FILTER_TABS.map((t) => (
                             <button
                                 key={t.value}
@@ -236,17 +243,13 @@ function ListingReviewPage() {
                                                     </div>
                                                 </div>
 
-                                                <span
-                                                    className={`status ${
-                                                        kit.moderationStatus === "APPROVED"
-                                                            ? "st-deliv"
-                                                            : kit.moderationStatus === "REJECTED"
-                                                              ? "st-cancelled"
-                                                              : "st-pend"
-                                                    }`}
-                                                >
-                                                    {kit.moderationStatus}
-                                                </span>
+                                                {(() => {
+                                                    const modPill = MODERATION_PILL[kit.moderationStatus] ?? {
+                                                        label: kit.moderationStatus,
+                                                        cls: "st-pend",
+                                                    };
+                                                    return <span className={`status ${modPill.cls}`}>{modPill.label}</span>;
+                                                })()}
                                             </div>
 
                                             {kit.description && (

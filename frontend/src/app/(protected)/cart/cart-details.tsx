@@ -121,7 +121,7 @@ const CART_STYLES = `
 .cb-cart-remove-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Shipping selector */
-.cb-shipping-selector { margin-top: 20px; border: 1px solid var(--cb-line); border-radius: var(--cb-r-card); overflow: hidden; }
+.cb-shipping-selector { margin-top: 20px; background: #fff; border: 1px solid var(--cb-line); border-radius: var(--cb-r-card); overflow: hidden; }
 .cb-shipping-head {
   padding: 16px 20px 14px; border-bottom: 1px solid var(--cb-line);
   font-size: 14px; font-weight: 700; color: var(--cb-ink); display: flex; align-items: center; gap: 8px;
@@ -142,7 +142,7 @@ const CART_STYLES = `
 /* Promo */
 .cb-promo-row { margin-top: 16px; display: flex; gap: 10px; }
 .cb-promo-input {
-  flex: 1; height: 46px; border: 1.5px solid var(--cb-line); border-radius: 12px; padding: 0 16px;
+  flex: 1; min-width: 0; height: 46px; border: 1.5px solid var(--cb-line); border-radius: 12px; padding: 0 16px;
   font-size: 14px; font-family: inherit; color: var(--cb-ink); background: #fff; transition: border-color .2s; outline: none;
 }
 .cb-promo-input::placeholder { color: var(--cb-ink-soft); }
@@ -186,7 +186,7 @@ const CART_STYLES = `
   background: #fff; border: 1px solid var(--cb-line); border-radius: var(--cb-r-card);
   padding: 28px; box-shadow: var(--cb-shadow-sm); display: flex; flex-direction: column; gap: 0;
 }
-.cb-summary-title { font-size: 20px; font-weight: 700; margin-bottom: 22px; font-family: 'Playfair Display', serif; }
+.cb-summary-title { font-size: 20px; font-weight: 700; margin-bottom: 22px; font-family: 'Playfair Display', serif; color: var(--cb-ink); }
 .cb-summary-lines { display: flex; flex-direction: column; gap: 13px; }
 .cb-summary-line { display: flex; justify-content: space-between; align-items: center; font-size: 14.5px; }
 .cb-summary-line .label { color: var(--cb-ink-muted); }
@@ -196,7 +196,7 @@ const CART_STYLES = `
 .cb-summary-line .val.discount { color: #059669; font-weight: 700; }
 .cb-summary-divider { height: 1px; background: var(--cb-line); margin: 16px 0; }
 .cb-summary-total-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 20px; }
-.cb-summary-total-label { font-family: 'Playfair Display', serif; font-size: 19px; font-weight: 700; }
+.cb-summary-total-label { font-family: 'Playfair Display', serif; font-size: 19px; font-weight: 700; color: var(--cb-ink); }
 .cb-summary-total-amt {
   font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 800;
   background: var(--cb-gradient-h); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
@@ -232,12 +232,52 @@ const CART_STYLES = `
 /* Agreements */
 .cb-agreements { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
 .cb-agreement-row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
-.cb-agreement-text { font-size: 13px; color: var(--cb-ink-muted); line-height: 1.5; select: none; }
+.cb-agreement-text { font-size: 13px; color: var(--cb-ink-muted); line-height: 1.5; user-select: none; }
 .cb-agreement-text a { color: var(--cb-purple); font-weight: 600; }
 .cb-agreement-text a:hover { text-decoration: underline; }
 .cb-secure-line {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   font-size: 13px; color: var(--cb-ink-soft); margin-top: 14px; text-align: center;
+}
+
+/* Dark mode overrides */
+.dark .cb-cart-item,
+.dark .cb-summary-card,
+.dark .cb-shipping-selector,
+.dark .cb-promo-input {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+.dark .cb-cart-item-name,
+.dark .cb-cart-item-price,
+.dark .cb-shipping-head,
+.dark .cb-shipping-option-name,
+.dark .cb-shipping-option-price,
+.dark .cb-summary-title,
+.dark .cb-summary-line .val,
+.dark .cb-summary-total-label,
+.dark .cb-cart-addon-price {
+  color: var(--foreground);
+}
+.dark .cb-cart-item-meta,
+.dark .cb-shipping-option-desc,
+.dark .cb-summary-line .label,
+.dark .cb-agreement-text,
+.dark .cb-cart-addon-line,
+.dark .cb-trust-badge {
+  color: var(--muted-foreground);
+}
+.dark .cb-cart-item-addons,
+.dark .cb-trust-badge {
+  background: var(--muted);
+}
+.dark .cb-shipping-option:hover {
+  background: var(--muted);
+}
+.dark .cb-deposit-note {
+  background: rgba(155,47,201,0.16);
+  color: var(--foreground);
 }
 
 /* Responsive */

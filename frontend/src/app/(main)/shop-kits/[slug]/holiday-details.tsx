@@ -13,6 +13,7 @@ import {
     getMySubscription,
     HolidayCategory,
     KitTier,
+    MarketplaceKit,
 } from "@/lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { auth } from "@/lib/auth";
@@ -69,13 +70,14 @@ type HolidayDetailsProps = {
     holiday: ApiHolidayDetail;
     kits: ApiHolidayKit[];
     addOns: ApiHolidayAddOn[];
+    initialSellerKits?: MarketplaceKit[];
 };
 
 /* ============================================================================ */
 /* HolidayDetails, main client component                                        */
 /* ============================================================================ */
 
-export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsProps) {
+export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }: HolidayDetailsProps) {
     // sort kits in STARTER → PREMIUM → ULTIMATE order
     const sortedKits = [...kits].sort(
         (a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier),
@@ -639,7 +641,7 @@ export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsPro
                 </Dialog>
 
                 {/* Local Sellers Section */}
-                <LocalSellersSection holidayId={holiday.id} holidayName={holiday.name} />
+                <LocalSellersSection holidayId={holiday.id} holidayName={holiday.name} initialKits={initialSellerKits} />
 
                 {/* Subscription Upsell Band */}
                 <section aria-label="Subscription offer">

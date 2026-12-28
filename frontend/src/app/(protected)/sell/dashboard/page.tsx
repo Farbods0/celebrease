@@ -126,6 +126,13 @@ function SellerDashboardInner() {
     const [inspectNotes, setInspectNotes] = useState("");
 
     const [onboardingBusy, setOnboardingBusy] = useState(false);
+    const [busyKitId, setBusyKitId] = useState<string | null>(null);
+    const [deliveringOrderId, setDeliveringOrderId] = useState<string | null>(null);
+
+    useEffect(() => {
+        const urlTab = searchParams.get("tab");
+        if (urlTab) setTab(urlTab);
+    }, [searchParams]);
 
     if (sellerLoading || !seller) {
         return (
@@ -154,23 +161,29 @@ function SellerDashboardInner() {
     };
 
     const handleSubmitKit = async (id: string) => {
+        setBusyKitId(id);
         try {
             await submitSellerKitForReview(id);
             toast.success("Listing submitted for review!");
             await queryClient.invalidateQueries({ queryKey: ["seller", "kits"] });
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to submit listing");
+        } finally {
+            setBusyKitId(null);
         }
     };
 
     const handleDeleteKit = async (id: string) => {
         if (!window.confirm("Delete this listing?")) return;
+        setBusyKitId(id);
         try {
             await deleteSellerKit(id);
             toast.success("Listing deleted");
             await queryClient.invalidateQueries({ queryKey: ["seller", "kits"] });
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to delete listing");
+        } finally {
+            setBusyKitId(null);
         }
     };
 
@@ -196,12 +209,15 @@ function SellerDashboardInner() {
     };
 
     const handleMarkDelivered = async (orderId: string) => {
+        setDeliveringOrderId(orderId);
         try {
             await markSellerOrderDelivered(orderId);
             toast.success("Order marked as delivered!");
             await queryClient.invalidateQueries({ queryKey: ["seller", "orders"] });
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to mark delivered");
+        } finally {
+            setDeliveringOrderId(null);
         }
     };
 
@@ -276,6 +292,21 @@ function SellerDashboardInner() {
 
                 {/* OVERVIEW */}
                 <TabsContent value="overview" className="space-y-6">
+                    {seller.status === "APPROVED" && (!(stripeStatus?.payoutsEnabled || seller.payoutsEnabled) || kits.length === 0) && (
+                        <div className="rounded-2xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 dark:border-emerald-800 p-5 text-sm text-emerald-900 dark:text-emerald-200 space-y-2">
+                            <div className="font-bold">You&apos;re Approved! Next Steps to Start Earning:</div>
+                            <ul className="list-disc pl-5 space-y-1">
+                                {!(stripeStatus?.payoutsEnabled || seller.payoutsEnabled) && (
+                                    <li>Connect your bank account via <strong>Stripe Express</strong> below so payouts transfer automatically.</li>
+                                )}
+                                {kits.length === 0 && (
+                                    <li>
+                                        Create your first kit listing (<Link href="/sell/listings/new" className="underline font-semibold">+ New Listing</Link>) and submit it for review ($0 listing fee).
+                                    </li>
+                                )}
+                            </ul>
+                        </div>
+                    )}
                     {seller.status === "PENDING" && (
                         <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-800 p-5 text-sm text-amber-900 dark:text-amber-200">
                             <strong>Application Under Review:</strong> Your seller account is pending admin approval. You can prepare draft listings and connect Stripe payouts in the meantime.
@@ -305,10 +336,10 @@ function SellerDashboardInner() {
                         <div className="rounded-2xl border bg-card p-5">
                             <div className="text-xs font-semibold uppercase text-muted-foreground">Payouts Status</div>
                             <div className="text-lg font-bold mt-2">
-                                {stripeStatus?.payoutsEnabled || seller.payoutsEnabled ? (
-                                    <span className="text-emerald-600">✓ Enabled</span>
+                                {(stripeStatus?.payoutsEnabled || seller.payoutsEnabled) ? (
+                                    <span className="text-emerald-600 dark:text-emerald-400">✓ Enabled</span>
                                 ) : (
-                                    <span className="text-amber-600">Action Required</span>
+                                    <span className="text-amber-600 dark:text-amber-400">Action Required</span>
                                 )}
                             </div>
                         </div>
@@ -389,17 +420,19 @@ function SellerDashboardInner() {
                                                 {(kit.moderationStatus === "DRAFT" || kit.moderationStatus === "REJECTED") && (
                                                     <button
                                                         type="button"
+                                                        disabled={busyKitId === kit.id}
                                                         onClick={() => handleSubmitKit(kit.id)}
-                                                        className="px-3 py-1 rounded-full text-xs font-semibold text-white"
+                                                        className="px-3 py-1 rounded-full text-xs font-semibold text-white disabled:opacity-50"
                                                         style={{ background: "var(--cb-purple)" }}
                                                     >
-                                                        Submit for Review
+                                                        {busyKitId === kit.id ? "Submitting…" : "Submit for Review"}
                                                     </button>
                                                 )}
                                                 <button
                                                     type="button"
+                                                    disabled={busyKitId === kit.id}
                                                     onClick={() => handleDeleteKit(kit.id)}
-                                                    className="px-3 py-1 rounded-full border text-xs font-semibold text-destructive hover:bg-destructive/10"
+                                                    className="px-3 py-1 rounded-full border text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
                                                 >
                                                     Delete
                                                 </button>
@@ -458,10 +491,11 @@ function SellerDashboardInner() {
                                         </button>
                                         <button
                                             type="button"
+                                            disabled={deliveringOrderId === o.id}
                                             onClick={() => handleMarkDelivered(o.id)}
-                                            className="px-3.5 py-1.5 rounded-full border text-xs font-semibold hover:bg-muted"
+                                            className="px-3.5 py-1.5 rounded-full border text-xs font-semibold hover:bg-muted disabled:opacity-50"
                                         >
-                                            Mark Delivered
+                                            {deliveringOrderId === o.id ? "Updating…" : "Mark Delivered"}
                                         </button>
                                         <button
                                             type="button"
@@ -512,7 +546,7 @@ function SellerDashboardInner() {
                                             <td className="p-3.5">{fmtMoney(p.rentalFee)}</td>
                                             <td className="p-3.5 text-muted-foreground">-{fmtMoney(p.platformCommission)}</td>
                                             <td className="p-3.5">{fmtMoney(p.shippingFee)}</td>
-                                            <td className="p-3.5 font-bold text-emerald-600">{fmtMoney(p.sellerPayout)}</td>
+                                            <td className="p-3.5 font-bold text-emerald-600 dark:text-emerald-400">{fmtMoney(p.sellerPayout)}</td>
                                             <td className="p-3.5">{PAYOUT_STATUS_LABEL[p.payoutStatus] ?? p.payoutStatus}</td>
                                             <td className="p-3.5 text-muted-foreground">
                                                 {p.payoutReleaseAt ? new Date(p.payoutReleaseAt).toLocaleDateString() : "—"}

@@ -3,7 +3,12 @@ import { HolidayGrid } from "./holiday-grid";
 import type { SortValue } from "./catalog-filter";
 
 export default async function CatalogPage() {
-    const initialData = await getHolidays();
+    let initialData: Awaited<ReturnType<typeof getHolidays>> = { items: [] };
+    try {
+        initialData = await getHolidays();
+    } catch (e) {
+        console.error("Failed to fetch holidays:", e);
+    }
 
     return (
         <div className="cb">

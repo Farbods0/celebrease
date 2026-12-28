@@ -1,5 +1,6 @@
 import { EmailService } from "@/common/services/email.service";
 import { PrismaService } from "@/common/services/prisma.service";
+import { MarketplaceService } from "@/marketplace/marketplace.service";
 import { Prisma } from "@/generated/prisma/client";
 import { KitTier, OrderStatus, PaymentStatus } from "@/generated/prisma/enums";
 import { ApplySellerDto } from "@/seller/dto/apply-seller.dto";
@@ -34,6 +35,7 @@ export class SellerService {
         private readonly stripe: StripeService,
         private readonly config: ConfigService,
         private readonly email: EmailService,
+        private readonly marketplace: MarketplaceService,
     ) {}
 
     private async getSettings() {
@@ -243,7 +245,7 @@ export class SellerService {
 
     async updateMe(userId: string, dto: UpdateSellerDto) {
         const seller = await this.requireSeller(userId);
-        return this.prisma.seller.update({
+        const updated = await this.prisma.seller.update({
             where: { id: seller.id },
             data: {
                 ...(dto.displayName !== undefined ? { displayName: dto.displayName } : {}),
@@ -256,6 +258,8 @@ export class SellerService {
                 ...(dto.state !== undefined ? { state: dto.state.trim() } : {}),
             },
         });
+        await this.marketplace.invalidateCache();
+        return updated;
     }
 
     // ─── Stripe Connect Onboarding ──────────────────────────────────────
@@ -375,7 +379,7 @@ export class SellerService {
 
         const sku = `MKT-${seller.id.slice(-4).toUpperCase()}-${randomBytes(3).toString("hex").toUpperCase()}`;
 
-        return this.prisma.kit.create({
+        const created = await this.prisma.kit.create({
             data: {
                 sku,
                 sellerId: seller.id,
@@ -401,6 +405,8 @@ export class SellerService {
             },
             include: { holiday: { select: { id: true, name: true, image: true } } },
         });
+        await this.marketplace.invalidateCache();
+        return created;
     }
 
     async updateKit(userId: string, id: string, dto: UpdateSellerKitDto) {
@@ -462,7 +468,7 @@ export class SellerService {
         const nextModerationStatus =
             existing.moderationStatus === "APPROVED" && contentOrPriceChanged ? "PENDING_REVIEW" : existing.moderationStatus;
 
-        return this.prisma.kit.update({
+        const updated = await this.prisma.kit.update({
             where: { id },
             data: {
                 ...(dto.holidayId !== undefined ? { holidayId: dto.holidayId } : {}),
@@ -486,6 +492,8 @@ export class SellerService {
             },
             include: { holiday: { select: { id: true, name: true, image: true } } },
         });
+        await this.marketplace.invalidateCache();
+        return updated;
     }
 
     async deleteKit(userId: string, id: string) {
@@ -494,7 +502,9 @@ export class SellerService {
         if (!existing || existing.sellerId !== seller.id) {
             throw new NotFoundException("Listing not found");
         }
-        return this.prisma.kit.delete({ where: { id } });
+        const deleted = await this.prisma.kit.delete({ where: { id } });
+        await this.marketplace.invalidateCache();
+        return deleted;
     }
 
     async submitKit(userId: string, id: string) {
@@ -522,7 +532,7 @@ export class SellerService {
             }
         }
 
-        return this.prisma.kit.update({
+        const submitted = await this.prisma.kit.update({
             where: { id },
             data: {
                 moderationStatus: "PENDING_REVIEW",
@@ -530,6 +540,8 @@ export class SellerService {
             },
             include: { holiday: { select: { id: true, name: true, image: true } } },
         });
+        await this.marketplace.invalidateCache();
+        return submitted;
     }
 
     // ─── Seller Orders & Fulfillment ────────────────────────────────────

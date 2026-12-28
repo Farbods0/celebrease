@@ -3,7 +3,9 @@ import { CreateHolidayDto } from "@/holidays/dto/create-holiday.dto";
 import { AddHolidayAddOnDto } from "@/holidays/dto/holiday-addon.dto";
 import { UpdateHolidayDto } from "@/holidays/dto/update-holiday.dto";
 import { UploadService } from "@/upload/upload.service";
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { CACHE_MANAGER } from "@nestjs/cache-manager";
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Cache } from "cache-manager";
 
 const holidayKitInclude = {
     kits: {
@@ -97,26 +99,43 @@ const holidayAddOnSelect = {
     },
 };
 
+const HOLIDAYS_LIST_CACHE_KEY = "holidays:list:all";
+const HOLIDAYS_LIST_ADDON_CACHE_KEY = "holidays:list:addon";
+const HOLIDAY_CACHE_TTL_MS = 60_000;
+
 @Injectable()
 export class HolidaysService {
-    private cachedHolidaysList: { data: any; timestamp: number } | null = null;
-    private CACHE_TTL_MS = 1000 * 60 * 15; // 15 minutes in-memory cache
+    private readonly trackedCacheKeys = new Set<string>([
+        HOLIDAYS_LIST_CACHE_KEY,
+        HOLIDAYS_LIST_ADDON_CACHE_KEY,
+    ]);
 
     constructor(
         private readonly prisma: PrismaService,
         private readonly uploadService: UploadService,
+        @Inject(CACHE_MANAGER) private readonly cache: Cache,
     ) {}
 
-    public clearCache() {
-        this.cachedHolidaysList = null;
+    private async setCached<T>(key: string, value: T, ttl = HOLIDAY_CACHE_TTL_MS): Promise<void> {
+        this.trackedCacheKeys.add(key);
+        await this.cache.set(key, value, ttl);
+    }
+
+    public async clearCache() {
+        const keys = Array.from(this.trackedCacheKeys);
+        this.trackedCacheKeys.clear();
+        this.trackedCacheKeys.add(HOLIDAYS_LIST_CACHE_KEY);
+        this.trackedCacheKeys.add(HOLIDAYS_LIST_ADDON_CACHE_KEY);
+        await Promise.all(keys.map((key) => this.cache.del(key)));
     }
 
     async list(query: Record<string, string | undefined>) {
         const addon = query?.addon === "true";
-        const now = Date.now();
+        const cacheKey = addon ? HOLIDAYS_LIST_ADDON_CACHE_KEY : HOLIDAYS_LIST_CACHE_KEY;
 
-        if (!addon && this.cachedHolidaysList && (now - this.cachedHolidaysList.timestamp < this.CACHE_TTL_MS)) {
-            return this.cachedHolidaysList.data;
+        const cached = await this.cache.get<{ items: unknown[] }>(cacheKey);
+        if (cached) {
+            return cached;
         }
 
         const items = await this.prisma.holiday.findMany({
@@ -129,11 +148,7 @@ export class HolidaysService {
         });
 
         const result = { items };
-
-        if (!addon) {
-            this.cachedHolidaysList = { data: result, timestamp: now };
-        }
-
+        await this.setCached(cacheKey, result, HOLIDAY_CACHE_TTL_MS);
         return result;
     }
 
@@ -157,6 +172,10 @@ export class HolidaysService {
     }
 
     async getById(id: string) {
+        const cacheKey = `holidays:detail:${id}`;
+        const cached = await this.cache.get<Record<string, unknown>>(cacheKey);
+        if (cached) return cached;
+
         const holiday = await this.prisma.holiday.findUnique({
             where: { id },
         });
@@ -183,17 +202,20 @@ export class HolidaysService {
             }),
         ]);
 
-        return { holiday, kits, addOns, holidays };
+        const result = { holiday, kits, addOns, holidays };
+        await this.setCached(cacheKey, result, HOLIDAY_CACHE_TTL_MS);
+        return result;
     }
 
     async create(dto: CreateHolidayDto) {
         const exists = await this.prisma.holiday.findFirst({ where: { name: dto.name }, select: { id: true } });
         if (exists) throw new ConflictException(`A holiday with name ${dto.name.toLowerCase()} already exists`);
 
-        this.clearCache();
-        return this.prisma.holiday.create({
+        const created = await this.prisma.holiday.create({
             data: dto,
         });
+        await this.clearCache();
+        return created;
     }
 
     async update(id: string, dto: UpdateHolidayDto) {
@@ -207,19 +229,20 @@ export class HolidaysService {
             }
         }
 
-        this.clearCache();
-        return this.prisma.holiday.update({
+        const updated = await this.prisma.holiday.update({
             where: { id },
             data: dto,
         });
+        await this.clearCache();
+        return updated;
     }
 
     async remove(id: string) {
         const holiday = await this.prisma.holiday.findUnique({ where: { id }, select: { id: true, image: true } });
         if (!holiday) throw new NotFoundException("Holiday not found");
 
-        this.clearCache();
         const deleted = await this.prisma.holiday.delete({ where: { id } });
+        await this.clearCache();
         if (holiday.image) {
             await this.uploadService.deleteImage(holiday.image);
         }
@@ -239,9 +262,11 @@ export class HolidaysService {
         });
         if (exists) throw new ConflictException("This add-on is already linked to the holiday");
 
-        return this.prisma.addOnHoliday.create({
+        const created = await this.prisma.addOnHoliday.create({
             data: { addOnId: dto.addOnId, holidayId },
         });
+        await this.clearCache();
+        return created;
     }
 
     async removeAddOn(holidayId: string, addOnId: string) {
@@ -251,9 +276,11 @@ export class HolidaysService {
         });
         if (!link) throw new NotFoundException("Add-on link not found");
 
-        return this.prisma.addOnHoliday.delete({
+        const deleted = await this.prisma.addOnHoliday.delete({
             where: { addOnId_holidayId: { addOnId, holidayId } },
         });
+        await this.clearCache();
+        return deleted;
     }
 
     async listMyLoves(userId: string) {

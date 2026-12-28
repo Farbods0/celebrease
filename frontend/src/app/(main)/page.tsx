@@ -30,10 +30,16 @@ const img = (path?: string | null) => {
 };
 
 export default async function HomePage() {
-    const hRes = await getHolidays();
-    const pRes = await getPlans();
-    const holidays = hRes.items ?? [];
-    const plans = pRes.items ?? [];
+    let holidays: ApiHoliday[] = [];
+    let plans: ApiPlan[] = [];
+    try {
+        const [hRes, pRes] = await Promise.all([getHolidays(), getPlans()]);
+        holidays = hRes.items ?? [];
+        plans = pRes.items ?? [];
+    } catch {
+        holidays = [];
+        plans = [];
+    }
     
     const desiredOrderKeys = ["christmas", "new year's", "thanksgiving", "halloween", "fourth of july", "valentine", "easter", "weddings"];
     const featured = desiredOrderKeys.map(key => 

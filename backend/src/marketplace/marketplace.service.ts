@@ -9,14 +9,33 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import type { Cache } from "cache-manager";
 
 export const MARKETPLACE_CONFIG_CACHE_KEY = "marketplace:config";
-export const MARKETPLACE_KITS_CACHE_KEY = "marketplace:public-kits:all";
+export const MARKETPLACE_KITS_CACHE_KEY = "marketplace:public-kits:all:all";
+const PUBLIC_CACHE_TTL_MS = 60_000;
 
 @Injectable()
 export class MarketplaceService {
+    private readonly trackedCacheKeys = new Set<string>([
+        MARKETPLACE_CONFIG_CACHE_KEY,
+        MARKETPLACE_KITS_CACHE_KEY,
+    ]);
+
     constructor(
         private readonly prisma: PrismaService,
         @Inject(CACHE_MANAGER) private readonly cache: Cache,
     ) {}
+
+    private async setCached<T>(key: string, value: T, ttl = PUBLIC_CACHE_TTL_MS): Promise<void> {
+        this.trackedCacheKeys.add(key);
+        await this.cache.set(key, value, ttl);
+    }
+
+    async invalidateCache() {
+        const keys = Array.from(this.trackedCacheKeys);
+        this.trackedCacheKeys.clear();
+        this.trackedCacheKeys.add(MARKETPLACE_CONFIG_CACHE_KEY);
+        this.trackedCacheKeys.add(MARKETPLACE_KITS_CACHE_KEY);
+        await Promise.all(keys.map((key) => this.cache.del(key)));
+    }
 
     private async getSettings() {
         const existing = await this.prisma.siteSettings.findUnique({
@@ -28,13 +47,6 @@ export class MarketplaceService {
             create: { id: "singleton" },
             update: {},
         });
-    }
-
-    private async invalidateCache() {
-        await Promise.all([
-            this.cache.del(MARKETPLACE_CONFIG_CACHE_KEY),
-            this.cache.del(MARKETPLACE_KITS_CACHE_KEY),
-        ]);
     }
 
     async checkZipEligibility(zip?: string) {
@@ -107,14 +119,15 @@ export class MarketplaceService {
             },
             pricingBands,
         };
-        await this.cache.set(MARKETPLACE_CONFIG_CACHE_KEY, payload, 60_000);
+        await this.setCached(MARKETPLACE_CONFIG_CACHE_KEY, payload, PUBLIC_CACHE_TTL_MS);
         return payload;
     }
 
     async listPublicKits(query: { holidayId?: string; tier?: KitTier; zip?: string }) {
-        const isDefaultQuery = !query.holidayId && !query.tier && !query.zip;
-        if (isDefaultQuery) {
-            const cached = await this.cache.get<{ items: unknown[] }>(MARKETPLACE_KITS_CACHE_KEY);
+        const hasZip = Boolean(query.zip?.trim());
+        const cacheKey = `marketplace:public-kits:${query.holidayId ?? "all"}:${query.tier ?? "all"}`;
+        if (!hasZip) {
+            const cached = await this.cache.get<{ items: unknown[] }>(cacheKey);
             if (cached) return cached;
         }
 
@@ -162,13 +175,20 @@ export class MarketplaceService {
         }));
 
         const result = { items };
-        if (isDefaultQuery) {
-            await this.cache.set(MARKETPLACE_KITS_CACHE_KEY, result, 30_000);
+        if (!hasZip) {
+            await this.setCached(cacheKey, result, PUBLIC_CACHE_TTL_MS);
         }
         return result;
     }
 
     async getPublicKit(id: string, zip?: string) {
+        const hasZip = Boolean(zip?.trim());
+        const cacheKey = `marketplace:public-kit:${id}`;
+        if (!hasZip) {
+            const cached = await this.cache.get<Record<string, unknown>>(cacheKey);
+            if (cached) return cached;
+        }
+
         const settings = await this.getSettings();
         if (!settings.marketplaceEnabled) {
             throw new NotFoundException("Marketplace kit not found");
@@ -206,13 +226,21 @@ export class MarketplaceService {
             select: { id: true, zipPrefixes: true },
         });
 
-        return {
+        const result = {
             ...kit,
             bookableForZip: this.isKitBookableForZip(settings.marketplaceScope, activeRegions, kit, zip),
         };
+        if (!hasZip) {
+            await this.setCached(cacheKey, result, PUBLIC_CACHE_TTL_MS);
+        }
+        return result;
     }
 
     async getSellerStorefront(slug: string) {
+        const cacheKey = `marketplace:seller:${slug}`;
+        const cached = await this.cache.get<Record<string, unknown>>(cacheKey);
+        if (cached) return cached;
+
         const settings = await this.getSettings();
         if (!settings.marketplaceEnabled) {
             throw new NotFoundException("Seller not found");
@@ -249,7 +277,9 @@ export class MarketplaceService {
             orderBy: { createdAt: "desc" },
         });
 
-        return { seller, kits };
+        const result = { seller, kits };
+        await this.setCached(cacheKey, result, PUBLIC_CACHE_TTL_MS);
+        return result;
     }
 
     // ─── Admin: Sellers ──────────────────────────────────────────────────
@@ -289,7 +319,7 @@ export class MarketplaceService {
         });
         if (!seller) throw new NotFoundException("Seller not found");
 
-        return this.prisma.$transaction(async (tx) => {
+        const result = await this.prisma.$transaction(async (tx) => {
             const updated = await tx.seller.update({
                 where: { id },
                 data: {
@@ -310,6 +340,8 @@ export class MarketplaceService {
 
             return updated;
         });
+        await this.invalidateCache();
+        return result;
     }
 
     // ─── Admin: Listings Moderation ──────────────────────────────────────
@@ -414,7 +446,7 @@ export class MarketplaceService {
         const existing = await this.prisma.marketplaceRegion.findUnique({ where: { name: dto.name } });
         if (existing) throw new ConflictException(`Region "${dto.name}" already exists`);
 
-        return this.prisma.marketplaceRegion.create({
+        const created = await this.prisma.marketplaceRegion.create({
             data: {
                 name: dto.name,
                 zipPrefixes: dto.zipPrefixes.map((p) => p.trim().slice(0, 3)).filter(Boolean),
@@ -422,13 +454,15 @@ export class MarketplaceService {
                 sortOrder: dto.sortOrder ?? 0,
             },
         });
+        await this.invalidateCache();
+        return created;
     }
 
     async updateRegion(id: string, dto: UpdateRegionDto) {
         const region = await this.prisma.marketplaceRegion.findUnique({ where: { id } });
         if (!region) throw new NotFoundException("Region not found");
 
-        return this.prisma.marketplaceRegion.update({
+        const updated = await this.prisma.marketplaceRegion.update({
             where: { id },
             data: {
                 ...(dto.name !== undefined ? { name: dto.name } : {}),
@@ -437,11 +471,15 @@ export class MarketplaceService {
                 ...(dto.sortOrder !== undefined ? { sortOrder: dto.sortOrder } : {}),
             },
         });
+        await this.invalidateCache();
+        return updated;
     }
 
     async deleteRegion(id: string) {
         const region = await this.prisma.marketplaceRegion.findUnique({ where: { id } });
         if (!region) throw new NotFoundException("Region not found");
-        return this.prisma.marketplaceRegion.delete({ where: { id } });
+        const deleted = await this.prisma.marketplaceRegion.delete({ where: { id } });
+        await this.invalidateCache();
+        return deleted;
     }
 }

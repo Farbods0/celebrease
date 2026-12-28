@@ -6,7 +6,7 @@ import { auth } from "@/lib/auth";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowRight } from "lucide-react";
 import { z } from "zod";
@@ -104,6 +104,15 @@ export function SignupForm() {
     const router = useRouter();
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
+    const [redirectTo, setRedirectTo] = useState<string | null>(null);
+
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const r = params.get("redirect");
+        if (r && r.startsWith("/") && !r.startsWith("//")) {
+            setRedirectTo(r);
+        }
+    }, []);
 
     const form = useAppForm({
         defaultValues: {
@@ -125,12 +134,16 @@ export function SignupForm() {
                     email: value.email,
                     password: value.password,
                     role: "user",
-                    callbackURL: `${process.env.NEXT_PUBLIC_APP_CLIENT}/account`,
+                    callbackURL: `${process.env.NEXT_PUBLIC_APP_CLIENT}${redirectTo ?? "/account"}`,
                 },
                 {
                     onSuccess: () => {
                         toast.success("Verification link sent to your email!");
-                        router.push(`/verification?user=${value.email}&type=signup`);
+                        const params = new URLSearchParams({ user: value.email, type: "signup" });
+                        if (redirectTo) {
+                            params.set("redirect", redirectTo);
+                        }
+                        router.push(`/verification?${params.toString()}`);
                     },
                     onError: (ctx) => {
                         toast.error(ctx.error.message);
@@ -638,7 +651,7 @@ export function SignupForm() {
                         try {
                             await auth.signIn.social({
                                 provider: "google",
-                                callbackURL: `${window.location.origin}/account`,
+                                callbackURL: `${window.location.origin}${redirectTo ?? "/account"}`,
                             });
                         } catch (err: any) {
                             toast.error(err?.message || "Could not initiate Google sign in");
@@ -684,7 +697,7 @@ export function SignupForm() {
                 {/* Sign in link */}
                 <p className="cb-auth-bottom-link">
                     Already have an account?{" "}
-                    <Link href="/signin">Sign in</Link>
+                    <Link href={redirectTo ? `/signin?redirect=${encodeURIComponent(redirectTo)}` : "/signin"}>Sign in</Link>
                 </p>
             </form>
         </>

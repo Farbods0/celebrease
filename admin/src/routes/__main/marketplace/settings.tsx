@@ -43,6 +43,21 @@ export const Route = createFileRoute("/__main/marketplace/settings")({
 });
 
 const TIER_ORDER: KitTier[] = ["STARTER", "PREMIUM", "ULTIMATE"];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function parseAndValidateNotifyEmails(raw: string): { ok: true; normalized: string } | { ok: false; error: string } {
+    const trimmed = raw.trim();
+    if (!trimmed) return { ok: true, normalized: "" };
+    const parts = trimmed.split(",").map((p) => p.trim());
+    if (parts.some((p) => p.length === 0)) {
+        return { ok: false, error: "Remove empty entries or trailing commas in notification emails." };
+    }
+    const invalid = parts.filter((p) => !EMAIL_RE.test(p));
+    if (invalid.length > 0) {
+        return { ok: false, error: `Invalid email address: ${invalid.join(", ")}` };
+    }
+    return { ok: true, normalized: parts.join(", ") };
+}
 
 function MarketplaceSettingsPage() {
     const queryClient = useQueryClient();
@@ -228,6 +243,7 @@ function MarketplaceSettingsPage() {
                         </div>
                         <Switch
                             checked={marketplaceEnabled}
+                            disabled={settingsQuery.isLoading || saveSettingsMutation.isPending}
                             onCheckedChange={(checked) => setPendingEnabledToggle(checked)}
                             aria-label="Enable Marketplace"
                         />
@@ -273,6 +289,7 @@ function MarketplaceSettingsPage() {
                         </div>
                         <Switch
                             checked={sellerApplicationsOpen}
+                            disabled={settingsQuery.isLoading || saveSettingsMutation.isPending}
                             onCheckedChange={(checked) => {
                                 setSellerApplicationsOpen(checked);
                                 saveSettingsMutation.mutate({ sellerApplicationsOpen: checked });
@@ -300,12 +317,18 @@ function MarketplaceSettingsPage() {
                         <Button
                             type="button"
                             variant="outline"
-                            disabled={saveSettingsMutation.isPending}
-                            onClick={() =>
+                            disabled={settingsQuery.isLoading || saveSettingsMutation.isPending}
+                            onClick={() => {
+                                const parsed = parseAndValidateNotifyEmails(notifyEmailInput);
+                                if (!parsed.ok) {
+                                    toast.error(parsed.error);
+                                    return;
+                                }
+                                setNotifyEmailInput(parsed.normalized);
                                 saveSettingsMutation.mutate({
-                                    sellerApplicationNotifyEmail: notifyEmailInput.trim(),
-                                })
-                            }
+                                    sellerApplicationNotifyEmail: parsed.normalized,
+                                });
+                            }}
                         >
                             Save Email
                         </Button>
@@ -432,11 +455,28 @@ function MarketplaceSettingsPage() {
                 </div>
             </div>
 
+            {settingsQuery.isError && (
+                <div className="rounded-lg border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800">
+                    Failed to load marketplace settings:{" "}
+                    {settingsQuery.error instanceof Error ? settingsQuery.error.message : "Unknown error"}
+                </div>
+            )}
+
             {/* 3. Pricing Matrix Editor */}
-            <PricingMatrixEditor bands={bandsQuery.data ?? []} isLoading={bandsQuery.isLoading} />
+            <PricingMatrixEditor
+                bands={bandsQuery.data ?? []}
+                isLoading={bandsQuery.isLoading}
+                isError={bandsQuery.isError}
+                error={bandsQuery.error}
+            />
 
             {/* 4. Regions Editor */}
-            <RegionsEditor regions={regionsQuery.data ?? []} isLoading={regionsQuery.isLoading} />
+            <RegionsEditor
+                regions={regionsQuery.data ?? []}
+                isLoading={regionsQuery.isLoading}
+                isError={regionsQuery.isError}
+                error={regionsQuery.error}
+            />
 
             {/* Master Enable Confirm Dialog */}
             <AlertDialog open={pendingEnabledToggle !== null} onOpenChange={(open) => !open && setPendingEnabledToggle(null)}>
@@ -453,7 +493,7 @@ function MarketplaceSettingsPage() {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={confirmMasterToggle}>
+                        <AlertDialogAction disabled={saveSettingsMutation.isPending} onClick={confirmMasterToggle}>
                             {pendingEnabledToggle ? "Enable Marketplace" : "Disable Marketplace"}
                         </AlertDialogAction>
                     </AlertDialogFooter>
@@ -475,7 +515,7 @@ function MarketplaceSettingsPage() {
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={confirmScopeToggle}>
+                        <AlertDialogAction disabled={saveSettingsMutation.isPending} onClick={confirmScopeToggle}>
                             Switch to {pendingScopeToggle}
                         </AlertDialogAction>
                     </AlertDialogFooter>
@@ -544,7 +584,17 @@ function EconomicsSampleCard({
 
 // ─── Pricing Matrix Editor ───────────────────────────────────────
 
-function PricingMatrixEditor({ bands, isLoading }: { bands: ApiPricingBand[]; isLoading: boolean }) {
+function PricingMatrixEditor({
+    bands,
+    isLoading,
+    isError,
+    error,
+}: {
+    bands: ApiPricingBand[];
+    isLoading: boolean;
+    isError: boolean;
+    error: unknown;
+}) {
     const queryClient = useQueryClient();
     const [rows, setRows] = useState<PricingBandInput[]>([]);
 
@@ -614,6 +664,10 @@ function PricingMatrixEditor({ bands, isLoading }: { bands: ApiPricingBand[]; is
             <div className="panel-body">
                 {isLoading ? (
                     <div className="text-sm text-muted-foreground py-6 text-center">Loading pricing bands…</div>
+                ) : isError ? (
+                    <div className="text-sm text-rose-700 py-6 text-center">
+                        Failed to load pricing bands: {error instanceof Error ? error.message : "Unknown error"}
+                    </div>
                 ) : rows.length === 0 ? (
                     <div className="text-sm text-muted-foreground py-6 text-center">No pricing bands found.</div>
                 ) : (
@@ -720,7 +774,17 @@ function PricingMatrixEditor({ bands, isLoading }: { bands: ApiPricingBand[]; is
 
 // ─── Regions Editor ──────────────────────────────────────────────
 
-function RegionsEditor({ regions, isLoading }: { regions: ApiMarketplaceRegion[]; isLoading: boolean }) {
+function RegionsEditor({
+    regions,
+    isLoading,
+    isError,
+    error,
+}: {
+    regions: ApiMarketplaceRegion[];
+    isLoading: boolean;
+    isError: boolean;
+    error: unknown;
+}) {
     const queryClient = useQueryClient();
     const [dialogOpen, setDialogOpen] = useState(false);
     const [editing, setEditing] = useState<ApiMarketplaceRegion | null>(null);
@@ -807,19 +871,34 @@ function RegionsEditor({ regions, isLoading }: { regions: ApiMarketplaceRegion[]
             toast.error("Region name is required");
             return;
         }
-        if (zipPrefixes.length === 0) {
+        let finalPrefixes = zipPrefixes;
+        if (zipInput.trim()) {
+            const pendingTokens = zipInput
+                .split(/[\s,]+/)
+                .map((t) => t.trim())
+                .filter(Boolean);
+            const invalid = pendingTokens.filter((t) => !/^\d{3}$/.test(t));
+            if (invalid.length > 0) {
+                toast.error(`ZIP prefixes must be exactly 3 digits (invalid: ${invalid.join(", ")})`);
+                return;
+            }
+            finalPrefixes = Array.from(new Set([...zipPrefixes, ...pendingTokens]));
+            setZipPrefixes(finalPrefixes);
+            setZipInput("");
+        }
+        if (finalPrefixes.length === 0) {
             toast.error("Add at least one 3-digit ZIP prefix");
             return;
         }
         if (editing) {
             updateMutation.mutate({
                 id: editing.id,
-                payload: { name: trimmedName, zipPrefixes, isActive },
+                payload: { name: trimmedName, zipPrefixes: finalPrefixes, isActive },
             });
         } else {
             createMutation.mutate({
                 name: trimmedName,
-                zipPrefixes,
+                zipPrefixes: finalPrefixes,
                 isActive,
                 sortOrder: regions.length,
             });
@@ -840,6 +919,10 @@ function RegionsEditor({ regions, isLoading }: { regions: ApiMarketplaceRegion[]
             <div className="panel-body">
                 {isLoading ? (
                     <div className="text-sm text-muted-foreground py-6 text-center">Loading regions…</div>
+                ) : isError ? (
+                    <div className="text-sm text-rose-700 py-6 text-center">
+                        Failed to load regions: {error instanceof Error ? error.message : "Unknown error"}
+                    </div>
                 ) : regions.length === 0 ? (
                     <div className="text-sm text-muted-foreground py-6 text-center">No regions configured yet.</div>
                 ) : (
@@ -872,6 +955,7 @@ function RegionsEditor({ regions, isLoading }: { regions: ApiMarketplaceRegion[]
                                 <div className="flex items-center gap-3 shrink-0">
                                     <Switch
                                         checked={r.isActive}
+                                        disabled={updateMutation.isPending}
                                         onCheckedChange={(checked) =>
                                             updateMutation.mutate({ id: r.id, payload: { isActive: checked } })
                                         }

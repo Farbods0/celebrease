@@ -37,11 +37,15 @@ const pills = [
     { name: "St. Patrick's Day", img: `${baseURL}/uploads/holidays/st-patricks-day.jpg` },
 ];
 
-export default async function Verify({ searchParams }: { searchParams: Promise<{ user?: string; type?: "signup" | "reset" }> }) {
-    const { user, type } = await searchParams;
+export default async function Verify({ searchParams }: { searchParams: Promise<{ user?: string; type?: "signup" | "reset"; redirect?: string }> }) {
+    const { user, type, redirect: rawRedirect } = await searchParams;
     if (!user || !type || !verifySchema.safeParse({ user, type }).success) {
         redirect("/signin");
     }
+    const safeRedirect =
+        rawRedirect && rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+            ? rawRedirect
+            : undefined;
 
     return (
         <>
@@ -447,11 +451,11 @@ export default async function Verify({ searchParams }: { searchParams: Promise<{
                         </p>
 
                         {/* All better-auth logic lives in VerificationForm, untouched */}
-                        <VerificationForm user={user} type={type} />
+                        <VerificationForm user={user} type={type} redirectTo={safeRedirect} />
 
                         <p className="cb-auth-wrong-email">
                             Wrong email?&nbsp;
-                            <Link href="/signup">Go back and change it</Link>
+                            <Link href={safeRedirect ? `/signup?redirect=${encodeURIComponent(safeRedirect)}` : "/signup"}>Go back and change it</Link>
                         </p>
                     </div>
                 </div>

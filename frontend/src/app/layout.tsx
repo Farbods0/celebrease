@@ -59,7 +59,7 @@ export const metadata: Metadata = {
 
 async function fetchInitialMarketplaceConfig(): Promise<MarketplaceConfig | null> {
     try {
-        const res = await fetch(`${apiURL}${apiPrefix}/marketplace/config`, {
+        const res = await fetch(apiURL(`${apiPrefix}/marketplace/config`), {
             next: { revalidate: 30 },
             signal: AbortSignal.timeout(2500),
         });

@@ -6,7 +6,7 @@ export const revalidate = 30;
 
 async function fetchJson<T>(path: string): Promise<T | null> {
     try {
-        const res = await fetch(`${apiURL}${apiPrefix}${path}`, {
+        const res = await fetch(apiURL(`${apiPrefix}${path}`), {
             next: { revalidate: 30 },
             signal: AbortSignal.timeout(2500),
         });

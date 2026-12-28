@@ -3,7 +3,7 @@
 import { useMarketplaceConfig } from "@/hooks/use-marketplace-config";
 import { auth } from "@/lib/auth";
 import { useHydrateLoves } from "@/lib/loves-store";
-import { LogOut } from "lucide-react";
+import { Heart, LogOut, Menu, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -55,8 +55,12 @@ export default function Navbar() {
                     </div>
 
                     <div className="cb-nav-actions">
-                        <Link href="/wishlist" className="cb-nav-icon" aria-label="Wishlist">♡</Link>
-                        <Link href="/cart" className="cb-nav-icon" aria-label="Cart">🛍</Link>
+                        <Link href="/wishlist" className="cb-nav-icon" aria-label="Wishlist" title="Wishlist">
+                            <Heart size={18} strokeWidth={1.8} aria-hidden="true" />
+                        </Link>
+                        <Link href="/cart" className="cb-nav-icon" aria-label="Cart" title="Cart">
+                            <ShoppingBag size={18} strokeWidth={1.8} aria-hidden="true" />
+                        </Link>
                         {data?.user ? (
                             <>
                                 <Link href="/account" className="cb-pill-grad signin">Account</Link>
@@ -68,13 +72,15 @@ export default function Navbar() {
                                         await auth.signOut({ fetchOptions: { onSuccess: () => router.push("/") } })
                                     }
                                 >
-                                    <LogOut size={16} aria-hidden="true" />
+                                    <LogOut size={17} strokeWidth={1.8} aria-hidden="true" />
                                 </button>
                             </>
                         ) : (
                             <Link href="/signin" className="cb-pill-grad signin">Sign In</Link>
                         )}
-                        <button className="cb-hamburger" aria-label="Menu" onClick={() => setOpen((v) => !v)}>☰</button>
+                        <button className="cb-hamburger" aria-label="Menu" onClick={() => setOpen((v) => !v)}>
+                            <Menu size={20} strokeWidth={1.8} aria-hidden="true" />
+                        </button>
                     </div>
                 </div>
 

@@ -59,10 +59,10 @@
 .cb-nav-links a::after { content:''; position:absolute; left:0; right:0; bottom:-6px; height:2px; background: var(--cb-gradient-h); border-radius:2px; transform: scaleX(0); transition: transform .2s; transform-origin:left; }
 .cb-nav-links a:hover, .cb-nav-links a.active { color: var(--cb-purple); }
 .cb-nav-links a.active::after, .cb-nav-links a:hover::after { transform: scaleX(1); }
-.cb-nav-actions { display: flex; gap: 12px; align-items: center; }
-.cb-nav-icon { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--cb-ink-muted); transition: all .2s; font-size: 18px; }
-.cb-nav-icon:hover { background: var(--cb-lavender); color: var(--cb-purple); }
-.cb-pill-grad { background: var(--cb-gradient-h); color: #fff; font-size: 14px; font-weight: 600; padding: 0 22px; height: 40px; border-radius: var(--cb-r-pill); display: inline-flex; align-items: center; transition: opacity .2s, transform .2s, box-shadow .2s; box-shadow: 0 4px 14px rgba(155,47,201,0.28); }
+.cb-nav-actions { display: flex; gap: 6px; align-items: center; }
+.cb-nav-icon { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--cb-ink); background: transparent; border: 1px solid transparent; transition: all .18s ease; }
+.cb-nav-icon:hover { background: var(--cb-lavender); color: var(--cb-purple); border-color: rgba(155,47,201,0.16); }
+.cb-pill-grad { margin-left: 4px; background: var(--cb-gradient-h); color: #fff; font-size: 14px; font-weight: 600; padding: 0 20px; height: 38px; border-radius: var(--cb-r-pill); display: inline-flex; align-items: center; transition: opacity .2s, transform .2s, box-shadow .2s; box-shadow: 0 4px 14px rgba(155,47,201,0.28); }
 .cb-pill-grad:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(155,47,201,0.36); }
 .cb-hamburger { display: none; width: 40px; height: 40px; align-items: center; justify-content: center; font-size: 22px; color: var(--cb-ink); }
 

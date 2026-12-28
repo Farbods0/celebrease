@@ -113,11 +113,34 @@ function MarketplaceBrowseContent() {
                                 color: "var(--cb-ink-2)",
                                 fontSize: 16,
                                 marginTop: 8,
-                                maxWidth: 620,
+                                maxWidth: 660,
+                                lineHeight: 1.55,
                             }}
                         >
-                            Rent unique holiday and event decor kits curated by independent decorators and local party rental shops.
+                            Rent curated holiday and celebration kits directly from neighbors, independent stylists, and local party shops—with flexible local pickup, doorstep delivery, or shipping.
                         </p>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 14 }}>
+                            {[
+                                "✓ Everyday Hosts & Local Pros",
+                                "✓ Local Pickup, Delivery or Shipping",
+                                "✓ Verified Pricing & Damage Protection",
+                            ].map((item) => (
+                                <span
+                                    key={item}
+                                    style={{
+                                        fontSize: 12.5,
+                                        fontWeight: 600,
+                                        color: "var(--cb-ink)",
+                                        background: "#fff",
+                                        border: "1px solid var(--cb-line)",
+                                        padding: "5px 11px",
+                                        borderRadius: "var(--cb-r-pill)",
+                                    }}
+                                >
+                                    {item}
+                                </span>
+                            ))}
+                        </div>
                     </div>
 
                     <Link

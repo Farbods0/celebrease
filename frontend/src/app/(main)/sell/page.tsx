@@ -41,7 +41,7 @@ function SellLandingContent() {
                         Turn your holiday décor into <span className="gradient-text">seasonal income</span>
                     </h1>
                     <p className="text-lg max-w-2xl mx-auto" style={{ color: "var(--cb-ink-muted)" }}>
-                        Whether you&apos;re an independent stylist or a local event business, list your curated décor kits on CeleBrease and earn on every celebration.
+                        Have holiday décor sitting in storage 11 months a year, or run a local styling shop? Whether you&apos;re an individual homeowner or a pro, list your kits on CeleBrease and earn on every celebration.
                     </p>
                     <div className="flex flex-wrap justify-center gap-4 pt-2">
                         {sellerMe ? (
@@ -72,7 +72,7 @@ function SellLandingContent() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                     {[
-                        { step: "01", title: "Apply & Get Approved", desc: "Share your shop details and location. Our team reviews applications quickly." },
+                        { step: "01", title: "Apply in Minutes", desc: "Individuals and businesses are both welcome. Tell us your city and what décor you have." },
                         { step: "02", title: "List Your Kits", desc: "Upload photos, list included items, and set 30/60-day prices within our tier matrix." },
                         { step: "03", title: "Ship or Deliver", desc: "Offer seller shipping, local pickup, or local delivery. Customers pay shipping." },
                         { step: "04", title: "Get Paid via Stripe", desc: "Receive automatic payouts directly to your bank account after delivery & inspection." },

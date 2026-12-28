@@ -1,11 +1,36 @@
-import { HolidayCategory, getHolidays } from "@/lib/api";
+import { HolidayCategory, MarketplaceKit, getHolidays } from "@/lib/api";
+import { apiPrefix, apiURL } from "@/lib/api/base";
 import { HolidayGrid } from "./holiday-grid";
 import type { SortValue } from "./catalog-filter";
 
+export const revalidate = 30;
+
+async function fetchMarketplaceKits(): Promise<MarketplaceKit[]> {
+    try {
+        const res = await fetch(apiURL(`${apiPrefix}/marketplace/kits`), {
+            next: { revalidate: 30 },
+            signal: AbortSignal.timeout(2500),
+        });
+        if (!res.ok) return [];
+        const data = (await res.json()) as { items?: MarketplaceKit[] };
+        return data.items ?? [];
+    } catch {
+        return [];
+    }
+}
+
 export default async function CatalogPage() {
     let initialData: Awaited<ReturnType<typeof getHolidays>> = { items: [] };
+    let sellerCountsByHoliday: Record<string, number> = {};
     try {
-        initialData = await getHolidays();
+        const [holidaysRes, sellerKits] = await Promise.all([
+            getHolidays(),
+            fetchMarketplaceKits(),
+        ]);
+        initialData = holidaysRes;
+        for (const k of sellerKits) {
+            sellerCountsByHoliday[k.holidayId] = (sellerCountsByHoliday[k.holidayId] ?? 0) + 1;
+        }
     } catch (e) {
         console.error("Failed to fetch holidays:", e);
     }
@@ -81,7 +106,7 @@ export default async function CatalogPage() {
             </header>
 
             {/* HOLIDAY GRID (client, handles filter + search + sort) */}
-            <HolidayGrid initialData={initialData} />
+            <HolidayGrid initialData={initialData} sellerCountsByHoliday={sellerCountsByHoliday} />
         </div>
     );
 }

@@ -92,9 +92,11 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
     const [startDate, setStartDate] = useState<string>(todayIso());
     const [activeThumb, setActiveThumb] = useState(0);
     const [submitting, setSubmitting] = useState(false);
+    const [sourceFilter, setSourceFilter] = useState<"ALL" | "ORIGINAL" | "SELLERS">("ALL");
 
     const { data: session } = auth.useSession();
     const { enabled: marketplaceEnabled } = useMarketplaceConfig();
+    const hasSellerKits = marketplaceEnabled && (initialSellerKits?.length ?? 0) > 0;
     const router = useRouter();
     const loved = useLovesStore((s) => s.loved.has(holiday.id));
     const toggleLove = useLovesStore((s) => s.toggle);
@@ -244,7 +246,51 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
                 <span aria-current="page">{holiday.name}</span>
             </nav>
 
+            {/* SOURCE FILTER: CeleBrease Original vs Local Sellers */}
+            {hasSellerKits && (
+                <div
+                    style={{
+                        maxWidth: "var(--cb-max)",
+                        margin: "0 auto 18px",
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: 8,
+                    }}
+                    role="group"
+                    aria-label="Filter kits by source"
+                >
+                    {[
+                        { key: "ALL" as const, label: `All ${holiday.name} Kits` },
+                        { key: "ORIGINAL" as const, label: "✦ CeleBrease Original" },
+                        { key: "SELLERS" as const, label: `Local Sellers (${initialSellerKits?.length ?? 0})` },
+                    ].map((opt) => {
+                        const active = sourceFilter === opt.key;
+                        return (
+                            <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => setSourceFilter(opt.key)}
+                                style={{
+                                    padding: "7px 14px",
+                                    borderRadius: "var(--cb-r-pill)",
+                                    border: active ? "1px solid var(--cb-purple)" : "1px solid var(--cb-line)",
+                                    background: active ? "var(--cb-gradient-soft)" : "#fff",
+                                    color: active ? "var(--cb-purple)" : "var(--cb-ink-muted)",
+                                    fontWeight: 600,
+                                    fontSize: 13,
+                                    cursor: "pointer",
+                                }}
+                            >
+                                {opt.label}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+
             {/* TWO-COLUMN KIT DETAIL */}
+            {sourceFilter !== "SELLERS" && (
             <div className="cb-kit-page">
 
                 {/* ---- LEFT: Gallery ----------------------------------------- */}
@@ -506,9 +552,12 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
 
                 </aside>
             </div>
+            )}
 
             {/* ---- BELOW-FOLD ------------------------------------------------ */}
             <div className="cb-kit-below">
+                {sourceFilter !== "SELLERS" && (
+                <>
 
                 {/* What is Included */}
                 {pieces.length > 0 && (
@@ -639,9 +688,13 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
                         )}
                     </DialogContent>
                 </Dialog>
+                </>
+                )}
 
-                {/* Local Sellers Section */}
+            {/* Local Sellers Section */}
+            {sourceFilter !== "ORIGINAL" && (
                 <LocalSellersSection holidayId={holiday.id} holidayName={holiday.name} initialKits={initialSellerKits} />
+            )}
 
                 {/* Subscription Upsell Band */}
                 <section aria-label="Subscription offer">

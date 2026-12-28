@@ -25,6 +25,8 @@ const PUBLIC_FIELDS: Record<string, boolean> = {
     announcementBannerActive: true,
     yearlyDiscountPercent: true,
     aLaCarteStartingPrice: true,
+    marketplaceEnabled: true,
+    marketplaceScope: true,
 };
 
 @Injectable()

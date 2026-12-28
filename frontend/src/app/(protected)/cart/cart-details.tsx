@@ -1,7 +1,8 @@
 "use client";
 
 import { Checkbox } from "@/components/ui/checkbox";
-import { ApiCart, ApiSubscription, baseURL, KitTier, removeFromCart } from "@/lib/api";
+import { ApiCart, ApiSubscription, baseURL, FulfillmentMethod, KitTier, removeFromCart } from "@/lib/api";
+import { resolveImageUrl } from "@/lib/api/base";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -10,6 +11,12 @@ const tierLabel: Record<KitTier, string> = {
     STARTER: "Starter Kit",
     PREMIUM: "Premium Kit",
     ULTIMATE: "Ultimate Kit",
+};
+
+const fulfillmentLabel: Record<FulfillmentMethod, string> = {
+    SHIPPING: "Seller Shipping",
+    PICKUP: "Local Pickup",
+    LOCAL_DELIVERY: "Local Delivery",
 };
 
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -29,10 +36,13 @@ function fmtMoney(value: string | number): string {
 
 type PricedCart = {
     cart: ApiCart;
+    isSeller: boolean;
     rentalBase: number;
     addOnBase: number;
     rentalDiscount: number;
     addOnDiscount: number;
+    buyerFee: number;
+    sellerShipping: number;
     deposit: number;
     discountedTotal: number;
     slotIndex: number | null;
@@ -285,16 +295,22 @@ export default function CartDetails({ carts: initialCarts, subscription }: { car
     const kitDiscountPct = subscription ? subscription.plan.kitDiscount / 100 : 0;
     const addOnDiscountPct = subscription ? subscription.plan.addOnDiscount / 100 : 0;
 
-    const priced: PricedCart[] = (carts ?? []).map((cart, idx) => {
+    let nextSlotIdx = 0;
+    const priced: PricedCart[] = (carts ?? []).map((cart) => {
+        const isSeller = Boolean(cart.kit?.sellerId || cart.fulfillmentMethod || (cart.buyerFee != null && Number(cart.buyerFee) > 0));
         const rentalBase = Number(cart.rentalFee) + Number(cart.extendedFee);
         const addOnBase = Number(cart.addOnsFee);
         const deposit = Number(cart.kitDeposit) + Number(cart.addOnDeposit);
-        const slotIndex = idx < availableSlots.length ? availableSlots[idx].slotNumber : null;
+        const buyerFee = isSeller ? Number(cart.buyerFee ?? 0) : 0;
+        const sellerShipping = isSeller ? Number(cart.shippingFee ?? 0) : 0;
+        const slotIndex = !isSeller && nextSlotIdx < availableSlots.length ? availableSlots[nextSlotIdx++].slotNumber : null;
         const rentalDiscount = slotIndex !== null ? rentalBase * kitDiscountPct : 0;
         const addOnDiscount = slotIndex !== null ? addOnBase * addOnDiscountPct : 0;
         const discountedTotal = rentalBase - rentalDiscount + addOnBase - addOnDiscount + deposit;
-        return { cart, rentalBase, addOnBase, rentalDiscount, addOnDiscount, deposit, discountedTotal, slotIndex };
+        return { cart, isSeller, rentalBase, addOnBase, rentalDiscount, addOnDiscount, buyerFee, sellerShipping, deposit, discountedTotal, slotIndex };
     });
+
+    const hasFirstPartyCart = priced.some((p) => !p.isSeller);
 
     const totals = priced.reduce(
         (acc, p) => {
@@ -302,19 +318,22 @@ export default function CartDetails({ carts: initialCarts, subscription }: { car
             acc.rentalDiscount += p.rentalDiscount;
             acc.addOnsGross += p.addOnBase;
             acc.addOnDiscount += p.addOnDiscount;
+            acc.buyerFee += p.buyerFee;
+            acc.sellerShipping += p.sellerShipping;
             acc.deposit += p.deposit;
             acc.discountedSubtotal += p.discountedTotal;
             return acc;
         },
-        { rentalGross: 0, rentalDiscount: 0, addOnsGross: 0, addOnDiscount: 0, deposit: 0, discountedSubtotal: 0 },
+        { rentalGross: 0, rentalDiscount: 0, addOnsGross: 0, addOnDiscount: 0, buyerFee: 0, sellerShipping: 0, deposit: 0, discountedSubtotal: 0 },
     );
 
     const totalDiscount = totals.rentalDiscount + totals.addOnDiscount;
     const taxRate = 0.08;
-    const shippingCost = shipping === "express" ? 25 : (carts.length > 0 && !subscription ? 15 : 0);
+    const firstPartyShipping = !hasFirstPartyCart ? 0 : shipping === "express" ? 25 : (!subscription ? 15 : 0);
+    const shippingCost = firstPartyShipping + totals.sellerShipping;
     const taxableAfterDiscount = totals.rentalGross - totals.rentalDiscount + totals.addOnsGross - totals.addOnDiscount;
     const taxes = taxableAfterDiscount * taxRate;
-    const dueToday = totals.discountedSubtotal + taxes + shippingCost;
+    const dueToday = totals.discountedSubtotal + totals.buyerFee + taxes + shippingCost;
     const allAgreed = agreed1 && agreed2 && agreed3;
     const kitSubtotal = totals.rentalGross + totals.addOnsGross;
 
@@ -326,19 +345,23 @@ export default function CartDetails({ carts: initialCarts, subscription }: { car
             <div className="cb-cart-items-col">
                 <div className="cb-items-group-label">Kit Rentals</div>
                 <ul className="cb-cart-items-list" aria-label="Cart items">
-                    {priced.map(({ cart, rentalDiscount, addOnDiscount, discountedTotal, slotIndex }) => {
+                    {priced.map(({ cart, isSeller, buyerFee, sellerShipping, rentalDiscount, addOnDiscount, discountedTotal, slotIndex }) => {
                         const hasDiscount = rentalDiscount + addOnDiscount > 0;
+                        const thumbUrl = isSeller && cart.kit?.images?.[0]
+                            ? resolveImageUrl(cart.kit.images[0])
+                            : `${baseURL}${cart.holiday?.image ?? ""}`;
+                        const itemTitle = (isSeller && cart.kit?.title) ? cart.kit.title : (cart.holiday?.name ?? "");
                         return (
                             <li key={cart.id} className="cb-cart-item">
                                 <img
                                     loading="lazy"
                                     className="cb-cart-item-thumb"
-                                    src={`${baseURL}${cart.holiday?.image ?? ""}`}
-                                    alt={cart.holiday?.name ?? "Holiday kit"}
+                                    src={thumbUrl}
+                                    alt={itemTitle || "Holiday kit"}
                                 />
                                 <div className="cb-cart-item-body">
                                     <span className="cb-cart-item-tier">{tierLabel[cart.kit?.tier ?? "STARTER"]}</span>
-                                    <div className="cb-cart-item-name">{cart.holiday?.name ?? ""}</div>
+                                    <div className="cb-cart-item-name">{itemTitle}</div>
                                     <div className="cb-cart-item-meta">
                                         <span>{cart.duration === "SIXTY_DAY" ? "60 days" : "30 days"}</span>
                                         {(cart.startDate || cart.endDate) && (
@@ -347,13 +370,31 @@ export default function CartDetails({ carts: initialCarts, subscription }: { car
                                                 <span>{formatRange(cart.startDate ?? "", cart.endDate ?? "")}</span>
                                             </>
                                         )}
+                                        {isSeller && cart.fulfillmentMethod && (
+                                            <>
+                                                <span className="dot-sep">&middot;</span>
+                                                <span>{fulfillmentLabel[cart.fulfillmentMethod]}</span>
+                                            </>
+                                        )}
                                     </div>
-                                    {slotIndex !== null && subscription && (
+                                    {isSeller && cart.kit?.seller && (
+                                        <span className="cb-cart-slot-used">
+                                            Sold by {cart.kit.seller.displayName} · {cart.kit.seller.city}
+                                        </span>
+                                    )}
+                                    {isSeller && (buyerFee > 0 || sellerShipping > 0) && (
+                                        <span className="cb-cart-slot-used">
+                                            {buyerFee > 0 ? `Service fee: ${fmtMoney(buyerFee)}` : ""}
+                                            {buyerFee > 0 && sellerShipping > 0 ? " · " : ""}
+                                            {sellerShipping > 0 ? `Fulfillment: ${fmtMoney(sellerShipping)}` : ""}
+                                        </span>
+                                    )}
+                                    {!isSeller && slotIndex !== null && subscription && (
                                         <span className="cb-cart-slot-badge">
                                             &#10003; Slot {slotIndex} of {subscription.plan.holidaysPerYear}
                                         </span>
                                     )}
-                                    {slotIndex === null && subscription && availableSlots.length === 0 && (
+                                    {!isSeller && slotIndex === null && subscription && availableSlots.length === 0 && (
                                         <span className="cb-cart-slot-used">No slots remaining (billed at full price)</span>
                                     )}
                                     {(cart.addOns ?? []).length > 0 && (
@@ -392,7 +433,8 @@ export default function CartDetails({ carts: initialCarts, subscription }: { car
                     })}
                 </ul>
 
-                {/* Shipping selector */}
+                {/* Shipping selector (for first-party kits) */}
+                {hasFirstPartyCart && (
                 <div className="cb-shipping-selector" role="group" aria-labelledby="cb-shipping-head">
                     <div className="cb-shipping-head" id="cb-shipping-head">&#128666; Shipping method</div>
                     <label className="cb-shipping-option">
@@ -426,6 +468,7 @@ export default function CartDetails({ carts: initialCarts, subscription }: { car
                         <div className="cb-shipping-option-price">+$25</div>
                     </label>
                 </div>
+                )}
 
                 {/* Promo code */}
                 <div className="cb-promo-row">
@@ -505,6 +548,12 @@ export default function CartDetails({ carts: initialCarts, subscription }: { car
                             <div className="cb-summary-line">
                                 <span className="label">Subscriber discount</span>
                                 <span className="val discount">-{fmtMoney(totalDiscount)}</span>
+                            </div>
+                        )}
+                        {totals.buyerFee > 0 && (
+                            <div className="cb-summary-line">
+                                <span className="label">Service fee</span>
+                                <span className="val">{fmtMoney(totals.buyerFee)}</span>
                             </div>
                         )}
                         <div className="cb-summary-line">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FooterSellerLink } from "./footer-seller-link";
 
 export default function Footer() {
     return (
@@ -17,6 +18,7 @@ export default function Footer() {
                     <Link href="/subscription">Subscription</Link>
                     <Link href="/about">About</Link>
                     <Link href="/how-it-works">How It Works</Link>
+                    <FooterSellerLink />
                 </div>
                 <div className="cb-footer-col">
                     <h4>Shop by type</h4>

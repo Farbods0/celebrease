@@ -1,5 +1,6 @@
 import Provider from "@/app/provider";
 import Navbar from "@/components/main/navbar";
+import { StagingRibbon } from "@/components/main/staging-ribbon";
 import { Toaster } from "@/components/ui/sonner";
 import NextTopLoader from 'nextjs-toploader';
 import type { Metadata } from "next";
@@ -44,6 +45,14 @@ export const metadata: Metadata = {
         description: "Designer curated holiday decoration kits delivered to your door. Decorate beautifully. Store nothing.",
         images: ["https://celebrease.com/uploads/og-image.png"],
     },
+    ...(process.env.NEXT_PUBLIC_ENV === "staging"
+        ? {
+              robots: {
+                  index: false,
+                  follow: false,
+              },
+          }
+        : {}),
 };
 
 export default function RootLayout({
@@ -62,6 +71,7 @@ export default function RootLayout({
                     <Navbar />
                     {children}
                     <Toaster />
+                    <StagingRibbon />
                 </Provider>
             </body>
         </html>

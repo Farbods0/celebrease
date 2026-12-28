@@ -1,4 +1,5 @@
-import { IsBoolean, IsNumber, IsOptional, IsString, IsInt, Min, Max } from "class-validator";
+import { MarketplaceScope } from "@/generated/prisma/enums";
+import { IsBoolean, IsEnum, IsNumber, IsOptional, IsString, IsInt, Min, Max } from "class-validator";
 
 export class UpdateSettingsDto {
     @IsString()
@@ -119,4 +120,48 @@ export class UpdateSettingsDto {
     @Min(0)
     @IsOptional()
     aLaCarteStartingPrice?: number;
+
+    @IsBoolean()
+    @IsOptional()
+    marketplaceEnabled?: boolean;
+
+    @IsEnum(MarketplaceScope)
+    @IsOptional()
+    marketplaceScope?: MarketplaceScope;
+
+    @IsNumber()
+    @Min(0)
+    @Max(1)
+    @IsOptional()
+    sellerCommissionPct?: number;
+
+    @IsNumber()
+    @Min(0)
+    @Max(1)
+    @IsOptional()
+    buyerFeePct?: number;
+
+    @IsNumber()
+    @Min(0)
+    @IsOptional()
+    buyerFeeMin?: number;
+
+    @IsNumber()
+    @Min(0)
+    @IsOptional()
+    maxShippingFee?: number;
+
+    @IsInt()
+    @Min(0)
+    @IsOptional()
+    newSellerHoldOrders?: number;
+
+    @IsInt()
+    @Min(0)
+    @IsOptional()
+    payoutDelayDays?: number;
+
+    @IsBoolean()
+    @IsOptional()
+    sellerApplicationsOpen?: boolean;
 }

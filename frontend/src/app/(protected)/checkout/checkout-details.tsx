@@ -9,6 +9,7 @@ import {
     ApiCart,
     ApiSubscription,
     DeliveryOption,
+    FulfillmentMethod,
     KitTier,
     baseURL,
     createOrderCheckout,
@@ -121,22 +122,27 @@ export default function CheckoutDetails({
     const [deliveryType, setDeliveryType] = useState<DeliveryOption>(subscription ? "EXPRESS" : "STANDARD");
     const [deliveryNotes, setDeliveryNotes] = useState("");
 
-    const shippingFee = subscription ? 0 : deliveryType === "STANDARD" ? 15.0 : 25.0;
-
     const availableSlots = subscription?.holidaySlots?.filter((s) => s.status === "PENDING") ?? [];
     const kitDiscountPct = subscription ? (subscription.plan?.kitDiscount ?? 0) / 100 : 0;
     const addOnDiscountPct = subscription ? (subscription.plan?.addOnDiscount ?? 0) / 100 : 0;
 
-    const priced = (carts ?? []).map((cart, idx) => {
+    let nextSlotIdx = 0;
+    const priced = (carts ?? []).map((cart) => {
+        const isSeller = Boolean(cart.kit?.sellerId || cart.fulfillmentMethod || (cart.buyerFee != null && Number(cart.buyerFee) > 0));
         const rentalBase = Number(cart.rentalFee ?? 0) + Number(cart.extendedFee ?? 0);
         const addOnBase = Number(cart.addOnsFee ?? 0);
         const deposit = Number(cart.kitDeposit ?? 0) + Number(cart.addOnDeposit ?? 0);
-        const slotIndex = idx < availableSlots.length ? availableSlots[idx].slotNumber : null;
+        const buyerFee = isSeller ? Number(cart.buyerFee ?? 0) : 0;
+        const sellerShipping = isSeller ? Number(cart.shippingFee ?? 0) : 0;
+        const slotIndex = !isSeller && nextSlotIdx < availableSlots.length ? availableSlots[nextSlotIdx++].slotNumber : null;
         const rentalDiscount = slotIndex !== null ? rentalBase * kitDiscountPct : 0;
         const addOnDiscount = slotIndex !== null ? addOnBase * addOnDiscountPct : 0;
         const lineDiscountedSubtotal = rentalBase - rentalDiscount + addOnBase - addOnDiscount + deposit;
-        return { cart, rentalBase, addOnBase, rentalDiscount, addOnDiscount, deposit, lineDiscountedSubtotal, slotIndex };
+        return { cart, isSeller, rentalBase, addOnBase, rentalDiscount, addOnDiscount, buyerFee, sellerShipping, deposit, lineDiscountedSubtotal, slotIndex };
     });
+
+    const hasFirstPartyCart = priced.some((p) => !p.isSeller);
+    const firstPartyShipping = !hasFirstPartyCart ? 0 : subscription ? 0 : deliveryType === "STANDARD" ? 15.0 : 25.0;
 
     const totals = priced.reduce(
         (acc, p) => {
@@ -144,16 +150,19 @@ export default function CheckoutDetails({
             acc.addOns += p.addOnBase;
             acc.rentalDiscount += p.rentalDiscount;
             acc.addOnDiscount += p.addOnDiscount;
+            acc.buyerFee += p.buyerFee;
+            acc.sellerShipping += p.sellerShipping;
             acc.deposit += p.deposit;
             acc.lineTotal += p.lineDiscountedSubtotal;
             return acc;
         },
-        { rental: 0, addOns: 0, rentalDiscount: 0, addOnDiscount: 0, deposit: 0, lineTotal: 0 },
+        { rental: 0, addOns: 0, rentalDiscount: 0, addOnDiscount: 0, buyerFee: 0, sellerShipping: 0, deposit: 0, lineTotal: 0 },
     );
+    const shippingFee = firstPartyShipping + totals.sellerShipping;
     const totalDiscount = totals.rentalDiscount + totals.addOnDiscount;
     const taxableAfterDiscount = totals.rental - totals.rentalDiscount + totals.addOns - totals.addOnDiscount;
     const taxes = taxableAfterDiscount * 0.08;
-    const dueToday = totals.lineTotal + taxes + shippingFee;
+    const dueToday = totals.lineTotal + totals.buyerFee + taxes + shippingFee;
 
     return (
         <>
@@ -583,13 +592,21 @@ export default function CheckoutDetails({
                             </div>
 
                             {/* Kit items */}
-                            {priced.map(({ cart, rentalBase, addOnBase, rentalDiscount, addOnDiscount, deposit, slotIndex }, idx) => (
+                            {priced.map(({ cart, isSeller, slotIndex }) => {
+                                const fulfillmentText: Record<FulfillmentMethod, string> = {
+                                    SHIPPING: "Seller Shipping",
+                                    PICKUP: "Local Pickup",
+                                    LOCAL_DELIVERY: "Local Delivery",
+                                };
+                                const thumbSrc = isSeller && cart.kit?.images?.[0] ? img(cart.kit.images[0]) : img(cart.holiday?.image);
+                                const kitTitle = (isSeller && cart.kit?.title) ? cart.kit.title : (cart.holiday?.name ?? "Holiday Kit");
+                                return (
                                 <div key={cart.id} className="co-kit-row">
-                                    {cart.holiday?.image ? (
+                                    {thumbSrc ? (
                                         <img
                                             loading="lazy"
-                                            src={img(cart.holiday.image)}
-                                            alt={cart.holiday?.name ?? "Holiday kit"}
+                                            src={thumbSrc}
+                                            alt={kitTitle}
                                             className="co-kit-thumb"
                                             width={64}
                                             height={64}
@@ -600,19 +617,26 @@ export default function CheckoutDetails({
                                         </div>
                                     )}
                                     <div className="co-kit-info">
-                                        <div className="co-kit-name">{cart.holiday?.name ?? "Holiday Kit"}</div>
+                                        <div className="co-kit-name">{kitTitle}</div>
                                         <div className="co-kit-meta">
                                             {cart.kit?.tier ? (tierLabel[cart.kit.tier] ?? "Kit") : "Kit"} &middot; {formatRange(cart.startDate, cart.endDate)}
                                         </div>
                                         <span className="co-tier-pill">&#10022; {cart.kit?.tier ? (tierLabel[cart.kit.tier] ?? "Kit") : "Kit"}</span>
-                                        {slotIndex !== null && subscription && (
+                                        {isSeller && cart.fulfillmentMethod && (
+                                            <div className="co-slot-note" style={{ color: "var(--cb-ink-muted)" }}>
+                                                {fulfillmentText[cart.fulfillmentMethod]}
+                                                {cart.kit?.seller ? ` · Sold by ${cart.kit.seller.displayName}` : ""}
+                                            </div>
+                                        )}
+                                        {!isSeller && slotIndex !== null && subscription && (
                                             <div className="co-slot-note">
                                                 Subscription slot {slotIndex} of {subscription.plan?.holidaysPerYear ?? "?"}
                                             </div>
                                         )}
                                     </div>
                                 </div>
-                            ))}
+                                );
+                            })}
 
                             {/* Add ons summary per cart */}
                             {priced.map(({ cart }) =>
@@ -692,8 +716,14 @@ export default function CheckoutDetails({
                                         )}
                                     </div>
                                 ))}
+                                {totals.buyerFee > 0 && (
+                                    <div className="co-line">
+                                        <span className="lbl">Service fee</span>
+                                        <span className="val">{fmtMoney(totals.buyerFee)}</span>
+                                    </div>
+                                )}
                                 <div className="co-line">
-                                    <span className="lbl">Shipping</span>
+                                    <span className="lbl">Shipping &amp; fulfillment</span>
                                     <span className={`val${shippingFee === 0 ? " val-free" : ""}`}>
                                         {shippingFee === 0 ? "FREE" : fmtMoney(shippingFee)}
                                     </span>
@@ -714,6 +744,12 @@ export default function CheckoutDetails({
                                     <span className="lbl">Subtotal</span>
                                     <span className="val">{fmtMoney(totals.rental + totals.addOns - totalDiscount)}</span>
                                 </div>
+                                {totals.buyerFee > 0 && (
+                                    <div className="co-total-line">
+                                        <span className="lbl">Service fee</span>
+                                        <span className="val">{fmtMoney(totals.buyerFee)}</span>
+                                    </div>
+                                )}
                                 <div className="co-total-line">
                                     <span className="lbl">Shipping</span>
                                     <span className="val" style={shippingFee === 0 ? { color: "#059669", fontWeight: 600 } : {}}>

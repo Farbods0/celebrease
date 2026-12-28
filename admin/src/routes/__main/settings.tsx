@@ -556,6 +556,15 @@ const DEFAULT_SETTINGS: ApiSiteSettings = {
     tagline: "Celebrate beautifully, without the storage.",
     announcementBanner: "",
     announcementBannerActive: false,
+    marketplaceEnabled: false,
+    marketplaceScope: "LOCAL",
+    sellerCommissionPct: 0.1,
+    buyerFeePct: 0.05,
+    buyerFeeMin: 2.99,
+    maxShippingFee: 35,
+    newSellerHoldOrders: 3,
+    payoutDelayDays: 3,
+    sellerApplicationsOpen: true,
     updatedAt: "",
 };
 

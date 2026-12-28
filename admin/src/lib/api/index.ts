@@ -12,3 +12,4 @@ export * from "./upload";
 export * from "./review";
 export * from "./user";
 export * from "./settings";
+export * from "./marketplace";

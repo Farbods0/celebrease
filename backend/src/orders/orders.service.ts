@@ -21,7 +21,8 @@ const SHIPPING_FEES: Record<DeliveryOption, Prisma.Decimal> = {
 const ZERO = new Prisma.Decimal(0);
 
 const orderInclude = {
-    kit: { select: { id: true, sku: true, tier: true } },
+    kit: { select: { id: true, sku: true, tier: true, sellerId: true, title: true } },
+    seller: { select: { id: true, displayName: true, slug: true, city: true, state: true } },
     holiday: { select: { id: true, name: true, image: true, category: true } },
     items: {
         select: {
@@ -64,7 +65,31 @@ const adminOrderInclude = {
 } as const;
 
 const cartCheckoutInclude = {
-    kit: { select: { id: true, sku: true, tier: true } },
+    kit: {
+        select: {
+            id: true,
+            sku: true,
+            tier: true,
+            sellerId: true,
+            title: true,
+            sellerStock: true,
+            moderationStatus: true,
+            status: true,
+            offersShipping: true,
+            offersPickup: true,
+            offersLocalDelivery: true,
+            shippingFee: true,
+            localDeliveryFee: true,
+            seller: {
+                select: {
+                    id: true,
+                    status: true,
+                    postalCode: true,
+                    commissionOverride: true,
+                },
+            },
+        },
+    },
     holiday: { select: { id: true, name: true } },
     items: { select: { itemId: true, qty: true } },
     addOns: { select: { addOnId: true, qty: true, price: true, deposit: true } },
@@ -163,7 +188,7 @@ export class OrdersService {
     async cancelMine(userId: string, id: string) {
         const order = await this.prisma.order.findUnique({
             where: { id },
-            select: { id: true, userId: true, status: true, paymentStatus: true },
+            select: { id: true, userId: true, status: true, paymentStatus: true, sellerId: true, kitId: true },
         });
         if (!order) throw new NotFoundException("Order not found");
         if (order.userId !== userId) throw new ForbiddenException("Not your order");
@@ -178,8 +203,15 @@ export class OrdersService {
         }
 
         return this.prisma.$transaction(async (tx) => {
-            // Order was reserved at checkout — release the held stock back to available.
-            await this.allocator.releaseForOrder(tx, id);
+            if (order.sellerId) {
+                await tx.kit.update({
+                    where: { id: order.kitId },
+                    data: { sellerStock: { increment: 1 } },
+                });
+            } else {
+                // Order was reserved at checkout — release the held stock back to available.
+                await this.allocator.releaseForOrder(tx, id);
+            }
             return tx.order.update({
                 where: { id },
                 data: {
@@ -288,7 +320,16 @@ export class OrdersService {
     async updateStatus(id: string, dto: UpdateOrderStatusDto) {
         const order = await this.prisma.order.findUnique({
             where: { id },
-            select: { id: true, status: true, paymentStatus: true, holidaySlotId: true, subscriptionId: true },
+            select: {
+                id: true,
+                status: true,
+                paymentStatus: true,
+                holidaySlotId: true,
+                subscriptionId: true,
+                sellerId: true,
+                kitId: true,
+                seller: { select: { completedOrders: true } },
+            },
         });
         if (!order) throw new NotFoundException("Order not found");
 
@@ -317,6 +358,15 @@ export class OrdersService {
                 break;
             case "DELIVERED":
                 data.deliveredAt = now;
+                if (order.sellerId && order.seller) {
+                    const settings = await this.prisma.siteSettings.upsert({
+                        where: { id: "singleton" },
+                        create: { id: "singleton" },
+                        update: {},
+                    });
+                    data.payoutReleaseAt = new Date(now.getTime() + settings.payoutDelayDays * 24 * 60 * 60 * 1000);
+                    data.payoutStatus = order.seller.completedOrders < settings.newSellerHoldOrders ? "HELD" : "SCHEDULED";
+                }
                 break;
             case "RETURN_IN_TRANSIT":
                 data.returnShippedAt = now;
@@ -333,14 +383,19 @@ export class OrdersService {
         }
 
         const updated = await this.prisma.$transaction(async (tx) => {
-            // SHIPPED → reserved → shipped buckets.
-            if (dto.status === "SHIPPED") {
+            // SHIPPED → reserved → shipped buckets (first-party only).
+            if (dto.status === "SHIPPED" && !order.sellerId) {
                 await this.allocator.markShippedForOrder(tx, id);
             }
 
             // CANCELLED → release whichever bucket the stock currently sits in.
             if (dto.status === "CANCELLED") {
-                if (order.status === ("SHIPPED" as OrderStatus) || order.status === ("DELIVERED" as OrderStatus)) {
+                if (order.sellerId) {
+                    await tx.kit.update({
+                        where: { id: order.kitId },
+                        data: { sellerStock: { increment: 1 } },
+                    });
+                } else if (order.status === ("SHIPPED" as OrderStatus) || order.status === ("DELIVERED" as OrderStatus)) {
                     await this.allocator.releaseShippedForOrder(tx, id);
                 } else {
                     await this.allocator.releaseForOrder(tx, id);
@@ -391,46 +446,143 @@ export class OrdersService {
             throw new NotFoundException("One or more cart items not found");
         }
 
-        // Find active subscription + available slots so we can apply the per-plan discount.
-        const subscription = await this.prisma.subscription.findFirst({
-            where: { userId, status: "ACTIVE" },
-            include: {
-                plan: { select: { kitDiscount: true, addOnDiscount: true } },
-                holidaySlots: {
-                    where: { status: "PENDING" },
-                    orderBy: { slotNumber: "asc" },
-                    select: { id: true },
-                },
-            },
-            orderBy: { createdAt: "desc" },
+        const hasSellerCart = carts.some((c) => Boolean(c.kit.sellerId));
+        const hasFirstPartyCart = carts.some((c) => !c.kit.sellerId);
+
+        const settings = await this.prisma.siteSettings.upsert({
+            where: { id: "singleton" },
+            create: { id: "singleton" },
+            update: {},
         });
+
+        const activeRegions = hasSellerCart
+            ? await this.prisma.marketplaceRegion.findMany({
+                  where: { isActive: true },
+                  select: { id: true, zipPrefixes: true },
+              })
+            : [];
+
+        if (hasSellerCart && !settings.marketplaceEnabled) {
+            throw new BadRequestException("Marketplace is not currently enabled");
+        }
+
+        // Find active subscription + available slots so we can apply the per-plan discount (first-party only).
+        const subscription = hasFirstPartyCart
+            ? await this.prisma.subscription.findFirst({
+                  where: { userId, status: "ACTIVE" },
+                  include: {
+                      plan: { select: { kitDiscount: true, addOnDiscount: true } },
+                      holidaySlots: {
+                          where: { status: "PENDING" },
+                          orderBy: { slotNumber: "asc" },
+                          select: { id: true },
+                      },
+                  },
+                  orderBy: { createdAt: "desc" },
+              })
+            : null;
         const availableSlots = subscription?.holidaySlots ?? [];
         const kitDiscountPct = subscription ? new Prisma.Decimal(subscription.plan.kitDiscount).div(100) : ZERO;
         const addOnDiscountPct = subscription ? new Prisma.Decimal(subscription.plan.addOnDiscount).div(100) : ZERO;
 
-        const shippingFee = subscription ? ZERO : SHIPPING_FEES[dto.deliveryOption];
+        const firstPartyShippingFee = hasFirstPartyCart ? (subscription ? ZERO : SHIPPING_FEES[dto.deliveryOption]) : ZERO;
 
-        // Compute per-cart discounts up front so taxable subtotal reflects the discounted prices.
+        let slotIdx = 0;
+        const buyerZipPrefix = user.address.postalCode.trim().slice(0, 3);
+        const buyerRegion = activeRegions.find((r) => r.zipPrefixes.includes(buyerZipPrefix));
+
         type Priced = {
+            isSellerKit: boolean;
             rentalDiscount: Prisma.Decimal;
             addOnDiscount: Prisma.Decimal;
             taxableAfterDiscount: Prisma.Decimal;
+            buyerFee: Prisma.Decimal;
+            platformCommission: Prisma.Decimal;
+            sellerPayout: Prisma.Decimal;
+            shippingFee: Prisma.Decimal;
             slotId: string | null;
         };
-        const priced: Priced[] = carts.map((cart, idx) => {
-            const slotId = idx < availableSlots.length ? availableSlots[idx].id : null;
+
+        const priced: Priced[] = carts.map((cart) => {
+            if (cart.kit.sellerId) {
+                const kit = cart.kit;
+                if (
+                    kit.moderationStatus !== "APPROVED" ||
+                    kit.seller?.status !== "APPROVED" ||
+                    (kit.status !== "ACTIVE" && kit.status !== "LOW_STOCK")
+                ) {
+                    throw new BadRequestException(`Seller kit "${kit.title ?? kit.sku}" is not available`);
+                }
+                if (kit.sellerStock <= 0) {
+                    throw new BadRequestException(`Seller kit "${kit.title ?? kit.sku}" is out of stock`);
+                }
+
+                const offered =
+                    (cart.fulfillmentMethod === "SHIPPING" && kit.offersShipping) ||
+                    (cart.fulfillmentMethod === "PICKUP" && kit.offersPickup) ||
+                    (cart.fulfillmentMethod === "LOCAL_DELIVERY" && kit.offersLocalDelivery);
+                if (!offered) {
+                    throw new BadRequestException(
+                        `Fulfillment method ${cart.fulfillmentMethod} is not offered for "${kit.title ?? kit.sku}"`,
+                    );
+                }
+
+                const sellerZipPrefix = kit.seller.postalCode.trim().slice(0, 3);
+                const sellerRegion = activeRegions.find((r) => r.zipPrefixes.includes(sellerZipPrefix));
+
+                if (settings.marketplaceScope === "LOCAL" && !buyerRegion) {
+                    throw new BadRequestException("Marketplace orders are currently only available in active regions");
+                }
+                if (cart.fulfillmentMethod !== "SHIPPING") {
+                    if (!buyerRegion || !sellerRegion || buyerRegion.id !== sellerRegion.id) {
+                        throw new BadRequestException("Pickup and local delivery are only available within the seller's region");
+                    }
+                }
+
+                const rentalBase = cart.rentalFee.plus(cart.extendedFee);
+                const buyerFee = Prisma.Decimal.max(
+                    rentalBase.times(settings.buyerFeePct),
+                    new Prisma.Decimal(settings.buyerFeeMin),
+                ).toDecimalPlaces(2);
+                const shippingFee = cart.shippingFee;
+                const commissionPct = kit.seller.commissionOverride ?? new Prisma.Decimal(settings.sellerCommissionPct);
+                const platformCommission = rentalBase.times(commissionPct).toDecimalPlaces(2);
+                const sellerPayout = rentalBase.minus(platformCommission).plus(shippingFee).toDecimalPlaces(2);
+
+                return {
+                    isSellerKit: true,
+                    rentalDiscount: ZERO,
+                    addOnDiscount: ZERO,
+                    taxableAfterDiscount: rentalBase,
+                    buyerFee,
+                    platformCommission,
+                    sellerPayout,
+                    shippingFee,
+                    slotId: null,
+                };
+            }
+
+            const slotId = slotIdx < availableSlots.length ? availableSlots[slotIdx++].id : null;
             const rentalBase = cart.rentalFee.plus(cart.extendedFee);
             const rentalDiscount = slotId ? rentalBase.times(kitDiscountPct) : ZERO;
             const addOnDiscount = slotId ? cart.addOnsFee.times(addOnDiscountPct) : ZERO;
             const taxable = rentalBase.minus(rentalDiscount).plus(cart.addOnsFee.minus(addOnDiscount));
-            return { rentalDiscount, addOnDiscount, taxableAfterDiscount: taxable, slotId };
+            return {
+                isSellerKit: false,
+                rentalDiscount,
+                addOnDiscount,
+                taxableAfterDiscount: taxable,
+                buyerFee: ZERO,
+                platformCommission: ZERO,
+                sellerPayout: ZERO,
+                shippingFee: ZERO,
+                slotId,
+            };
         });
 
-        const taxableSubtotal = priced.reduce((acc, p) => acc.plus(p.taxableAfterDiscount), ZERO);
-        const totalTax = taxableSubtotal.times(TAX_RATE);
-
-        const carryoverShipping = shippingFee;
-        const carryoverTax = totalTax;
+        const firstPartyTaxableSubtotal = priced.filter((p) => !p.isSellerKit).reduce((acc, p) => acc.plus(p.taxableAfterDiscount), ZERO);
+        const firstPartyTotalTax = firstPartyTaxableSubtotal.times(TAX_RATE);
+        const lastFirstPartyIdx = priced.map((p) => p.isSellerKit).lastIndexOf(false);
 
         const customerId = await this.stripe.ensureCustomer({
             userId: user.id,
@@ -449,18 +601,21 @@ export class OrdersService {
                 const cart = carts[i];
                 const p = priced[i];
 
-                // Distribute tax/shipping across orders: first order takes any remainder so totals stay exact.
-                const isLast = i === carts.length - 1;
-                const orderTax = isLast ? carryoverTax : new Prisma.Decimal(0);
-                const orderShipping = isLast ? carryoverShipping : new Prisma.Decimal(0);
+                const orderTax = p.isSellerKit
+                    ? p.taxableAfterDiscount.times(TAX_RATE).toDecimalPlaces(2)
+                    : i === lastFirstPartyIdx
+                      ? firstPartyTotalTax
+                      : ZERO;
+                const orderShipping = p.isSellerKit ? p.shippingFee : i === lastFirstPartyIdx ? firstPartyShippingFee : ZERO;
 
                 const cartSubtotal = cart.rentalFee
                     .plus(cart.extendedFee)
                     .minus(p.rentalDiscount)
-                    .plus(cart.addOnsFee)
+                    .plus(p.isSellerKit ? ZERO : cart.addOnsFee)
                     .minus(p.addOnDiscount)
                     .plus(cart.kitDeposit)
-                    .plus(cart.addOnDeposit);
+                    .plus(p.isSellerKit ? ZERO : cart.addOnDeposit)
+                    .plus(p.buyerFee);
                 const orderTotal = cartSubtotal.plus(orderTax).plus(orderShipping);
 
                 let orderNumber = generateOrderNumber();
@@ -485,36 +640,45 @@ export class OrdersService {
                             : {}),
                         kitId: cart.kitId,
                         holidayId: cart.holidayId,
+                        sellerId: cart.kit.sellerId ?? null,
+                        fulfillmentMethod: cart.fulfillmentMethod,
                         duration: cart.duration,
                         startDate: cart.startDate,
                         endDate: cart.endDate,
                         rentalFee: cart.rentalFee,
                         extendedFee: cart.extendedFee,
                         kitDeposit: cart.kitDeposit,
-                        addOnsFee: cart.addOnsFee,
-                        addOnDeposit: cart.addOnDeposit,
+                        addOnsFee: p.isSellerKit ? ZERO : cart.addOnsFee,
+                        addOnDeposit: p.isSellerKit ? ZERO : cart.addOnDeposit,
                         kitDiscount: p.rentalDiscount,
                         addOnDiscount: p.addOnDiscount,
+                        buyerFee: p.buyerFee,
+                        platformCommission: p.platformCommission,
+                        sellerPayout: p.sellerPayout,
                         total: orderTotal,
                         tax: orderTax,
                         shippingFee: orderShipping,
                         status: "PENDING",
                         paymentStatus: "PENDING",
-                        items: {
-                            create: cart.items.map((ci) => ({ itemId: ci.itemId, qty: ci.qty })),
-                        },
-                        addOns: cart.addOns.length
-                            ? {
-                                  create: cart.addOns.map((a) => ({
-                                      addOnId: a.addOnId,
-                                      qty: a.qty,
-                                      price: a.price,
-                                      deposit: a.deposit,
-                                  })),
-                              }
-                            : undefined,
+                        payoutStatus: "NOT_APPLICABLE",
+                        items: p.isSellerKit
+                            ? undefined
+                            : {
+                                  create: cart.items.map((ci) => ({ itemId: ci.itemId, qty: ci.qty })),
+                              },
+                        addOns:
+                            !p.isSellerKit && cart.addOns.length
+                                ? {
+                                      create: cart.addOns.map((a) => ({
+                                          addOnId: a.addOnId,
+                                          qty: a.qty,
+                                          price: a.price,
+                                          deposit: a.deposit,
+                                      })),
+                                  }
+                                : undefined,
                     },
-                    include: { kit: { select: { tier: true } }, holiday: { select: { name: true } } },
+                    include: { kit: { select: { tier: true, title: true } }, holiday: { select: { name: true } } },
                 });
 
                 if (p.slotId) {
@@ -527,14 +691,23 @@ export class OrdersService {
                     });
                 }
 
-                // Reserve inventory for this order. Throws if stock is insufficient,
-                // which rolls back the entire $transaction (no orphan orders).
-                await this.allocator.reserveForOrder(tx, order.id);
+                if (p.isSellerKit) {
+                    const updatedKit = await tx.kit.updateMany({
+                        where: { id: cart.kitId, sellerStock: { gte: 1 } },
+                        data: { sellerStock: { decrement: 1 } },
+                    });
+                    if (updatedKit.count === 0) {
+                        throw new BadRequestException(`Seller kit "${cart.kit.title ?? cart.kit.sku}" is out of stock`);
+                    }
+                } else {
+                    // Reserve inventory for first-party order. Throws if stock is insufficient.
+                    await this.allocator.reserveForOrder(tx, order.id);
+                }
 
                 orders.push({
                     id: order.id,
                     total: orderTotal,
-                    kitName: `${order.holiday.name} ${order.kit.tier} Kit`,
+                    kitName: order.kit.title ?? `${order.holiday.name} ${order.kit.tier} Kit`,
                     holidayName: order.holiday.name,
                 });
             }

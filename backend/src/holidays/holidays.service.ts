@@ -7,6 +7,7 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 
 const holidayKitInclude = {
     kits: {
+        where: { sellerId: null },
         select: {
             id: true,
             sku: true,
@@ -163,7 +164,7 @@ export class HolidaysService {
 
         const [kits, addOns, holidays] = await Promise.all([
             this.prisma.kit.findMany({
-                where: { holidayId: holiday.id },
+                where: { holidayId: holiday.id, sellerId: null },
                 select: holidayKitSelect,
             }),
             this.prisma.addOnHoliday.findMany({

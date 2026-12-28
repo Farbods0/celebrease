@@ -34,6 +34,16 @@ export type ApiSiteSettings = {
     announcementBannerActive: boolean;
     yearlyDiscountPercent: number;
     aLaCarteStartingPrice: number;
+    // Marketplace
+    marketplaceEnabled: boolean;
+    marketplaceScope: "LOCAL" | "NATIONWIDE";
+    sellerCommissionPct: number;
+    buyerFeePct: number;
+    buyerFeeMin: number;
+    maxShippingFee: number;
+    newSellerHoldOrders: number;
+    payoutDelayDays: number;
+    sellerApplicationsOpen: boolean;
     updatedAt: string;
 };
 

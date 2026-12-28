@@ -1,5 +1,6 @@
 "use client";
 
+import { useMarketplaceConfig } from "@/hooks/use-marketplace-config";
 import { auth } from "@/lib/auth";
 import { useHydrateLoves } from "@/lib/loves-store";
 import Link from "next/link";
@@ -16,11 +17,16 @@ const navLinks = [
 
 export default function Navbar() {
     const { data } = auth.useSession();
+    const { enabled: marketplaceEnabled } = useMarketplaceConfig();
     const router = useRouter();
     const pathname = usePathname();
     const [open, setOpen] = useState(false);
 
     useHydrateLoves(!!data?.user);
+
+    const visibleLinks = marketplaceEnabled
+        ? [...navLinks, { label: "Become a Seller", href: "/sell" }]
+        : navLinks;
 
     const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
@@ -35,7 +41,7 @@ export default function Navbar() {
                     </Link>
 
                     <div className="cb-nav-links">
-                        {navLinks.map((item) => (
+                        {visibleLinks.map((item) => (
                             <Link key={item.href} href={item.href} className={isActive(item.href) ? "active" : ""}>
                                 {item.label}
                             </Link>
@@ -67,7 +73,7 @@ export default function Navbar() {
 
                 {open && (
                     <div style={{ borderTop: "1px solid var(--cb-line)", background: "#fff", padding: "8px 24px 16px" }}>
-                        {navLinks.map((item) => (
+                        {visibleLinks.map((item) => (
                             <Link
                                 key={item.href}
                                 href={item.href}

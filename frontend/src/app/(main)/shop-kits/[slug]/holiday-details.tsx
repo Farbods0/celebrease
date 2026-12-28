@@ -1,5 +1,7 @@
 "use client";
 
+import { LocalSellersSection } from "@/components/marketplace/local-sellers-section";
+import { useMarketplaceConfig } from "@/hooks/use-marketplace-config";
 import {
     addToCart,
     ApiHolidayAddOn,
@@ -90,6 +92,7 @@ export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsPro
     const [submitting, setSubmitting] = useState(false);
 
     const { data: session } = auth.useSession();
+    const { enabled: marketplaceEnabled } = useMarketplaceConfig();
     const router = useRouter();
     const loved = useLovesStore((s) => s.loved.has(holiday.id));
     const toggleLove = useLovesStore((s) => s.toggle);
@@ -306,9 +309,30 @@ export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsPro
                                 Designer curated {holiday.name} décor kit, styled pieces, delivered to your door, picked up when the season ends. Decorate beautifully, store nothing.
                             </p>
                         )}
-                        <span className={`cb-cat-badge ${catCls}`} style={{ position: "static", display: "inline-block", marginBottom: 4 }}>
-                            {catLabel}
-                        </span>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
+                            <span className={`cb-cat-badge ${catCls}`} style={{ position: "static", display: "inline-block" }}>
+                                {catLabel}
+                            </span>
+                            {marketplaceEnabled && (
+                                <span
+                                    style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: 4,
+                                        background: "var(--cb-gradient-soft)",
+                                        color: "var(--cb-purple)",
+                                        fontSize: 11.5,
+                                        fontWeight: 700,
+                                        letterSpacing: "0.06em",
+                                        textTransform: "uppercase",
+                                        padding: "4px 10px",
+                                        borderRadius: "var(--cb-r-pill)",
+                                    }}
+                                >
+                                    ✦ CeleBrease Original
+                                </span>
+                            )}
+                        </div>
                     </div>
 
                     {/* Tier Selector */}
@@ -613,6 +637,9 @@ export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsPro
                         )}
                     </DialogContent>
                 </Dialog>
+
+                {/* Local Sellers Section */}
+                <LocalSellersSection holidayId={holiday.id} holidayName={holiday.name} />
 
                 {/* Subscription Upsell Band */}
                 <section aria-label="Subscription offer">

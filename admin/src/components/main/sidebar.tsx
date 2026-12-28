@@ -2,6 +2,7 @@ import { auth, type Session } from "@/lib/auth";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
     Bell,
+    ClipboardCheck,
     Gift,
     LayoutDashboard,
     LogOut,
@@ -12,11 +13,14 @@ import {
     Search,
     Settings,
     ShieldCheck,
+    SlidersHorizontal,
     Sparkles,
     Star,
+    Store,
     Tag,
     Undo2,
     Users,
+    Wallet,
 } from "lucide-react";
 import { createElement, type ComponentType } from "react";
 
@@ -51,6 +55,15 @@ const NAV_GROUPS: { group: string; items: NavItem[] }[] = [
         ],
     },
     {
+        group: "Marketplace",
+        items: [
+            { label: "Sellers", link: "/marketplace/sellers", icon: Store },
+            { label: "Listing Review", link: "/marketplace/listings", icon: ClipboardCheck },
+            { label: "Payouts", link: "/marketplace/payouts", icon: Wallet },
+            { label: "Marketplace Settings", link: "/marketplace/settings", icon: SlidersHorizontal },
+        ],
+    },
+    {
         group: "People",
         items: [
             { label: "Reviews", link: "/reviews", icon: Star },
@@ -75,6 +88,10 @@ const CRUMB: Record<string, string> = {
     "/customers": "Customers",
     "/users": "Users",
     "/settings": "Settings",
+    "/marketplace/sellers": "Sellers",
+    "/marketplace/listings": "Listing Review",
+    "/marketplace/payouts": "Payouts",
+    "/marketplace/settings": "Marketplace Settings",
 };
 
 function getInitials(str?: string | null) {

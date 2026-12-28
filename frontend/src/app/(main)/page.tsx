@@ -35,7 +35,7 @@ export default async function HomePage() {
     const holidays = hRes.items ?? [];
     const plans = pRes.items ?? [];
     
-    const desiredOrderKeys = ["fourth of july", "día de los muertos", "cinco de mayo", "holi", "thanksgiving", "st. patrick's day", "weddings", "lunar new year"];
+    const desiredOrderKeys = ["christmas", "new year's", "thanksgiving", "halloween", "fourth of july", "valentine", "easter", "weddings"];
     const featured = desiredOrderKeys.map(key => 
         holidays.find(h => h.name.toLowerCase().includes(key))
     ).filter(Boolean) as ApiHoliday[];
@@ -45,23 +45,7 @@ export default async function HomePage() {
         featured.push(...remaining.slice(0, 6 - featured.length));
     }
 
-    // Force premium AI images for the featured list (which populates Hero, Avatars, and Most Popular)
-    const PREMIUM_IMAGES = [
-        "/uploads/holidays/independence-day.jpg",
-        "/uploads/holidays/dia-de-los-muertos.jpg",
-        "/uploads/holidays/cinco-de-mayo.jpg",
-        "/uploads/holidays/holi.jpg",
-        "/uploads/holidays/thanksgiving.jpg",
-        "/uploads/holidays/st-patricks-day.jpg",
-        "/uploads/holidays/weddings.jpg",
-        "/uploads/holidays/lunar-new-year.jpg",
-    ];
-
-    const premiumFeatured = featured.map((h, i) => ({
-        ...h,
-        image: PREMIUM_IMAGES[i % PREMIUM_IMAGES.length],
-        // Name is untouched, we're relying on the desiredOrderKeys matching the premium images exactly
-    }));
+    const premiumFeatured = featured;
 
     const hero0 = premiumFeatured[0] ?? null;
     const hero1 = premiumFeatured[1] ?? premiumFeatured[0] ?? null;

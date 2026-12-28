@@ -24,7 +24,8 @@ function SellLandingContent() {
         retry: false,
     });
 
-    const commissionPct = Math.round(((config?.fees?.sellerCommissionPct ?? 0.1) * 100));
+    const commissionPct = Math.round((config?.fees?.sellerCommissionPct ?? 0.1) * 100);
+    const keepPct = 100 - commissionPct;
     const maxShipping = config?.fees?.maxShippingFee ?? 35;
     const applicationsOpen = config?.applicationsOpen ?? true;
 
@@ -35,13 +36,15 @@ function SellLandingContent() {
                 <div className="max-w-[1100px] mx-auto text-center space-y-6">
                     <span className="cb-hero-eyebrow mx-auto">
                         <span className="dot" />
-                        CeleBrease Marketplace
+                        Founding Sellers · $0 Listing &amp; Monthly Fees
                     </span>
                     <h1 className="text-4xl sm:text-6xl font-extrabold leading-tight">
-                        Turn your holiday décor into <span className="gradient-text">seasonal income</span>
+                        Your holiday décor sits in boxes 11 months a year.{" "}
+                        <span className="gradient-text">Let it pay you back.</span>
                     </h1>
                     <p className="text-lg max-w-2xl mx-auto" style={{ color: "var(--cb-ink-muted)" }}>
-                        Have holiday décor sitting in storage 11 months a year, or run a local styling shop? Whether you&apos;re an individual homeowner or a pro, list your kits on CeleBrease and earn on every celebration.
+                        Rent out your curated Christmas, Halloween, Thanksgiving, or party setups to neighbors and local hosts—and keep{" "}
+                        <strong className="text-foreground">{keepPct}% of every rental</strong> plus 100% of shipping or delivery fees.
                     </p>
                     <div className="flex flex-wrap justify-center gap-4 pt-2">
                         {sellerMe ? (
@@ -50,32 +53,115 @@ function SellLandingContent() {
                             </Link>
                         ) : applicationsOpen ? (
                             <Link href="/sell/apply" className="btn-primary">
-                                Apply to Become a Seller →
+                                Apply as a Founding Seller →
                             </Link>
                         ) : (
                             <span className="px-6 py-3 rounded-full bg-muted text-muted-foreground font-semibold">
                                 Seller applications are currently paused
                             </span>
                         )}
-                        <a href="#pricing-guidelines" className="btn-secondary">
-                            View Pricing &amp; Fees
+                        <a href="#earnings" className="btn-secondary">
+                            See What You Can Earn
                         </a>
+                    </div>
+                    <div className="flex flex-wrap justify-center gap-6 pt-3 text-xs sm:text-sm font-medium" style={{ color: "var(--cb-ink-muted)" }}>
+                        <span>✓ Individuals &amp; Businesses Welcome</span>
+                        <span>✓ Local Pickup, Delivery or Shipping</span>
+                        <span>✓ Protected by Security Deposits</span>
                     </div>
                 </div>
             </section>
 
+            {/* Who It's For */}
+            <section className="max-w-[1200px] mx-auto px-6 py-12">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="rounded-[24px] border p-8 bg-white dark:bg-card space-y-3" style={{ borderColor: "var(--cb-line)" }}>
+                        <span className="eyebrow">For Everyday Homeowners</span>
+                        <h2 className="text-2xl font-bold">Make your stored décor pay for itself</h2>
+                        <p className="text-sm leading-relaxed" style={{ color: "var(--cb-ink-muted)" }}>
+                            Have a great Christmas mantle set, Halloween porch setup, or dinner-party tablescape? Pack it into a kit, offer local pickup in your neighborhood, and earn every season without lifting a finger on marketing.
+                        </p>
+                    </div>
+                    <div className="rounded-[24px] border p-8 bg-white dark:bg-card space-y-3" style={{ borderColor: "var(--cb-line)" }}>
+                        <span className="eyebrow">For Event Stylists &amp; Party Shops</span>
+                        <h2 className="text-2xl font-bold">Monetize idle warehouse inventory</h2>
+                        <p className="text-sm leading-relaxed" style={{ color: "var(--cb-ink-muted)" }}>
+                            Fill off-peak weeks and reach ready-to-book hosts in your metro area. You control stock counts, fulfillment options, and delivery radius—with zero upfront subscription or listing cost.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            {/* Concrete Earnings Snapshot */}
+            <section id="earnings" className="max-w-[1200px] mx-auto px-6 py-10">
+                <div className="text-center max-w-xl mx-auto mb-10 space-y-2">
+                    <span className="eyebrow">Real Earnings Math</span>
+                    <h2 className="text-3xl sm:text-4xl font-bold">What a single kit earns you</h2>
+                    <p className="text-sm" style={{ color: "var(--cb-ink-muted)" }}>
+                        Example 30-day take-home after the {commissionPct}% platform fee (plus 100% of any shipping or delivery fee you set).
+                    </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    {[
+                        {
+                            tier: "Starter Kit",
+                            example: "Porch & Mantle Set",
+                            rental: 85,
+                            deposit: 40,
+                            takeHome: (85 * (1 - commissionPct / 100)).toFixed(2),
+                        },
+                        {
+                            tier: "Premium Kit",
+                            example: "Full Tablescape + Tree/Garland",
+                            rental: 150,
+                            deposit: 75,
+                            takeHome: (150 * (1 - commissionPct / 100)).toFixed(2),
+                            highlight: true,
+                        },
+                        {
+                            tier: "Ultimate Kit",
+                            example: "Whole-Room Event Package",
+                            rental: 240,
+                            deposit: 120,
+                            takeHome: (240 * (1 - commissionPct / 100)).toFixed(2),
+                        },
+                    ].map((card) => (
+                        <div
+                            key={card.tier}
+                            className="rounded-[24px] border p-7 bg-white dark:bg-card space-y-3"
+                            style={{
+                                borderColor: card.highlight ? "var(--cb-purple)" : "var(--cb-line)",
+                                boxShadow: card.highlight ? "var(--cb-shadow-sm)" : undefined,
+                            }}
+                        >
+                            <div className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--cb-purple)" }}>
+                                {card.tier}
+                            </div>
+                            <div className="text-lg font-bold">{card.example}</div>
+                            <div className="text-3xl font-extrabold">
+                                ${card.takeHome}
+                                <span className="text-sm font-medium text-muted-foreground"> / 30-day rental</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                Listed at ${card.rental} · ${card.deposit} buyer security deposit held for protection
+                            </p>
+                        </div>
+                    ))}
+                </div>
+            </section>
+
             {/* How It Works */}
-            <section className="max-w-[1200px] mx-auto px-6 py-16">
-                <div className="text-center max-w-xl mx-auto mb-12 space-y-2">
+            <section className="max-w-[1200px] mx-auto px-6 py-12">
+                <div className="text-center max-w-xl mx-auto mb-10 space-y-2">
                     <span className="eyebrow">How It Works</span>
-                    <h2 className="text-3xl sm:text-4xl font-bold">Start renting in four simple steps</h2>
+                    <h2 className="text-3xl sm:text-4xl font-bold">From closet to paid booking in 4 steps</h2>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                     {[
                         { step: "01", title: "Apply in Minutes", desc: "Individuals and businesses are both welcome. Tell us your city and what décor you have." },
-                        { step: "02", title: "List Your Kits", desc: "Upload photos, list included items, and set 30/60-day prices within our tier matrix." },
-                        { step: "03", title: "Ship or Deliver", desc: "Offer seller shipping, local pickup, or local delivery. Customers pay shipping." },
-                        { step: "04", title: "Get Paid via Stripe", desc: "Receive automatic payouts directly to your bank account after delivery & inspection." },
+                        { step: "02", title: "List Your Kits", desc: "Snap real photos, list what's included, and set 30/60-day prices inside our fair tier bands." },
+                        { step: "03", title: "Pickup, Deliver or Ship", desc: "Choose local pickup, local delivery, or shipping. Customers pay the shipping or delivery fee." },
+                        { step: "04", title: "Inspect & Get Paid", desc: "Confirm items came back in good shape and receive automatic Stripe payouts to your bank." },
                     ].map((item) => (
                         <div
                             key={item.step}
@@ -97,26 +183,30 @@ function SellLandingContent() {
                 </div>
             </section>
 
-            {/* Fee Transparency & Regions */}
+            {/* Fee Transparency & Protection + Regions */}
             <section className="max-w-[1200px] mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div className="rounded-[24px] border p-8 bg-white dark:bg-card space-y-5" style={{ borderColor: "var(--cb-line)" }}>
-                    <span className="eyebrow">Transparent Fees</span>
-                    <h2 className="text-2xl sm:text-3xl font-bold">Simple, predictable earnings</h2>
+                    <span className="eyebrow">Fees &amp; Protection</span>
+                    <h2 className="text-2xl sm:text-3xl font-bold">Built so you never lose money</h2>
                     <div className="space-y-4 text-sm" style={{ color: "var(--cb-ink-muted)" }}>
+                        <div className="flex justify-between items-center py-3 border-b" style={{ borderColor: "var(--cb-line)" }}>
+                            <span className="font-semibold text-foreground">Listing &amp; Monthly Fees</span>
+                            <span className="text-lg font-bold text-emerald-600">$0</span>
+                        </div>
                         <div className="flex justify-between items-center py-3 border-b" style={{ borderColor: "var(--cb-line)" }}>
                             <span className="font-semibold text-foreground">Seller Commission</span>
                             <span className="text-lg font-bold" style={{ color: "var(--cb-purple)" }}>{commissionPct}% of rental</span>
                         </div>
                         <div className="flex justify-between items-center py-3 border-b" style={{ borderColor: "var(--cb-line)" }}>
-                            <span className="font-semibold text-foreground">Commission on Deposits &amp; Shipping</span>
-                            <span className="text-lg font-bold text-emerald-600">0% (100% yours)</span>
+                            <span className="font-semibold text-foreground">Deposits &amp; Shipping Fees</span>
+                            <span className="text-lg font-bold text-emerald-600">0% fee (100% yours)</span>
                         </div>
                         <div className="flex justify-between items-center py-3 border-b" style={{ borderColor: "var(--cb-line)" }}>
-                            <span className="font-semibold text-foreground">Shipping Policy</span>
-                            <span className="font-semibold text-foreground">Customers pay shipping (up to ${maxShipping})</span>
+                            <span className="font-semibold text-foreground">Damage Protection</span>
+                            <span className="font-semibold text-foreground">Buyer security deposit ($30–$150)</span>
                         </div>
                         <p className="text-xs leading-relaxed">
-                            Sellers ship orders themselves and receive 100% of the shipping or local delivery fee charged to the customer.
+                            Customers pay shipping (up to ${maxShipping}) or your local delivery fee. When a kit returns, you inspect it before releasing the buyer&apos;s deposit.
                         </p>
                     </div>
                 </div>
@@ -189,6 +279,18 @@ function SellLandingContent() {
                             </tbody>
                         </table>
                     </div>
+                </div>
+
+                <div className="mt-10 text-center">
+                    {sellerMe ? (
+                        <Link href="/sell/dashboard" className="btn-primary">
+                            Go to Seller Dashboard →
+                        </Link>
+                    ) : applicationsOpen ? (
+                        <Link href="/sell/apply" className="btn-primary">
+                            Apply to Become a Founding Seller →
+                        </Link>
+                    ) : null}
                 </div>
             </section>
         </div>

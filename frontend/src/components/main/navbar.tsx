@@ -3,6 +3,7 @@
 import { useMarketplaceConfig } from "@/hooks/use-marketplace-config";
 import { auth } from "@/lib/auth";
 import { useHydrateLoves } from "@/lib/loves-store";
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -62,11 +63,12 @@ export default function Navbar() {
                                 <button
                                     className="cb-nav-icon"
                                     aria-label="Sign out"
+                                    title="Sign out"
                                     onClick={async () =>
                                         await auth.signOut({ fetchOptions: { onSuccess: () => router.push("/") } })
                                     }
                                 >
-                                    ⎋
+                                    <LogOut size={16} aria-hidden="true" />
                                 </button>
                             </>
                         ) : (

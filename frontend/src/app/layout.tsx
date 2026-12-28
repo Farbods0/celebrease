@@ -2,6 +2,8 @@ import Provider from "@/app/provider";
 import Navbar from "@/components/main/navbar";
 import { StagingRibbon } from "@/components/main/staging-ribbon";
 import { Toaster } from "@/components/ui/sonner";
+import type { MarketplaceConfig } from "@/lib/api";
+import { apiPrefix, apiURL } from "@/lib/api/base";
 import NextTopLoader from 'nextjs-toploader';
 import type { Metadata } from "next";
 
@@ -55,11 +57,25 @@ export const metadata: Metadata = {
         : {}),
 };
 
-export default function RootLayout({
+async function fetchInitialMarketplaceConfig(): Promise<MarketplaceConfig | null> {
+    try {
+        const res = await fetch(`${apiURL}${apiPrefix}/marketplace/config`, {
+            next: { revalidate: 30 },
+            signal: AbortSignal.timeout(2500),
+        });
+        if (!res.ok) return null;
+        return (await res.json()) as MarketplaceConfig;
+    } catch {
+        return null;
+    }
+}
+
+export default async function RootLayout({
     children,
 }: Readonly<{
     children: React.ReactNode;
 }>) {
+    const initialMarketplaceConfig = await fetchInitialMarketplaceConfig();
     return (
         <html lang="en">
             <head>
@@ -67,7 +83,7 @@ export default function RootLayout({
             </head>
             <body className="min-h-screen flex flex-col">
                 <NextTopLoader color="#9B2FC9" showSpinner={false} speed={300} shadow="0 0 10px #9B2FC9,0 0 5px #9B2FC9" />
-                <Provider>
+                <Provider initialMarketplaceConfig={initialMarketplaceConfig}>
                     <Navbar />
                     {children}
                     <Toaster />

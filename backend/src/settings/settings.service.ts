@@ -1,5 +1,8 @@
+import { MARKETPLACE_CONFIG_CACHE_KEY, MARKETPLACE_KITS_CACHE_KEY } from "@/marketplace/marketplace.service";
 import { PrismaService } from "@/common/services/prisma.service";
-import { Injectable } from "@nestjs/common";
+import { CACHE_MANAGER } from "@nestjs/cache-manager";
+import { Inject, Injectable } from "@nestjs/common";
+import type { Cache } from "cache-manager";
 import { UpdateSettingsDto } from "./dto/update-settings.dto";
 
 /** Fields safe to expose publicly (no SMTP credentials, no admin-only data).
@@ -31,7 +34,10 @@ const PUBLIC_FIELDS: Record<string, boolean> = {
 
 @Injectable()
 export class SettingsService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        @Inject(CACHE_MANAGER) private readonly cache: Cache,
+    ) {}
 
     async get() {
         return this.prisma.siteSettings.upsert({
@@ -51,10 +57,15 @@ export class SettingsService {
     }
 
     async update(dto: UpdateSettingsDto) {
-        return this.prisma.siteSettings.upsert({
+        const updated = await this.prisma.siteSettings.upsert({
             where: { id: "singleton" },
             create: { id: "singleton", ...dto },
             update: dto,
         });
+        await Promise.all([
+            this.cache.del(MARKETPLACE_CONFIG_CACHE_KEY),
+            this.cache.del(MARKETPLACE_KITS_CACHE_KEY),
+        ]);
+        return updated;
     }
 }

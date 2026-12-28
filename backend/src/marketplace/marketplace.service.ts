@@ -4,18 +4,37 @@ import { ModerateListingDto } from "@/marketplace/dto/moderate-listing.dto";
 import { UpdatePricingBandsDto } from "@/marketplace/dto/pricing-band.dto";
 import { CreateRegionDto, UpdateRegionDto } from "@/marketplace/dto/region.dto";
 import { UpdateSellerStatusDto } from "@/marketplace/dto/update-seller-status.dto";
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { CACHE_MANAGER } from "@nestjs/cache-manager";
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Cache } from "cache-manager";
+
+export const MARKETPLACE_CONFIG_CACHE_KEY = "marketplace:config";
+export const MARKETPLACE_KITS_CACHE_KEY = "marketplace:public-kits:all";
 
 @Injectable()
 export class MarketplaceService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        @Inject(CACHE_MANAGER) private readonly cache: Cache,
+    ) {}
 
     private async getSettings() {
+        const existing = await this.prisma.siteSettings.findUnique({
+            where: { id: "singleton" },
+        });
+        if (existing) return existing;
         return this.prisma.siteSettings.upsert({
             where: { id: "singleton" },
             create: { id: "singleton" },
             update: {},
         });
+    }
+
+    private async invalidateCache() {
+        await Promise.all([
+            this.cache.del(MARKETPLACE_CONFIG_CACHE_KEY),
+            this.cache.del(MARKETPLACE_KITS_CACHE_KEY),
+        ]);
     }
 
     async checkZipEligibility(zip?: string) {
@@ -60,6 +79,9 @@ export class MarketplaceService {
     // ─── Public ──────────────────────────────────────────────────────────
 
     async getConfig() {
+        const cached = await this.cache.get<Record<string, unknown>>(MARKETPLACE_CONFIG_CACHE_KEY);
+        if (cached) return cached;
+
         const [settings, regions, pricingBands] = await Promise.all([
             this.getSettings(),
             this.prisma.marketplaceRegion.findMany({
@@ -72,7 +94,7 @@ export class MarketplaceService {
             }),
         ]);
 
-        return {
+        const payload = {
             enabled: settings.marketplaceEnabled,
             scope: settings.marketplaceScope,
             regions,
@@ -85,9 +107,17 @@ export class MarketplaceService {
             },
             pricingBands,
         };
+        await this.cache.set(MARKETPLACE_CONFIG_CACHE_KEY, payload, 60_000);
+        return payload;
     }
 
     async listPublicKits(query: { holidayId?: string; tier?: KitTier; zip?: string }) {
+        const isDefaultQuery = !query.holidayId && !query.tier && !query.zip;
+        if (isDefaultQuery) {
+            const cached = await this.cache.get<{ items: unknown[] }>(MARKETPLACE_KITS_CACHE_KEY);
+            if (cached) return cached;
+        }
+
         const settings = await this.getSettings();
         if (!settings.marketplaceEnabled) {
             return { items: [] };
@@ -131,7 +161,11 @@ export class MarketplaceService {
             bookableForZip: this.isKitBookableForZip(settings.marketplaceScope, activeRegions, kit, query.zip),
         }));
 
-        return { items };
+        const result = { items };
+        if (isDefaultQuery) {
+            await this.cache.set(MARKETPLACE_KITS_CACHE_KEY, result, 30_000);
+        }
+        return result;
     }
 
     async getPublicKit(id: string, zip?: string) {
@@ -306,7 +340,7 @@ export class MarketplaceService {
             throw new BadRequestException("A rejection reason is required when rejecting a listing");
         }
 
-        return this.prisma.kit.update({
+        const updated = await this.prisma.kit.update({
             where: { id },
             data: {
                 moderationStatus: dto.moderationStatus,
@@ -318,6 +352,8 @@ export class MarketplaceService {
                 seller: { select: { id: true, displayName: true, slug: true } },
             },
         });
+        await this.invalidateCache();
+        return updated;
     }
 
     // ─── Admin: Pricing Bands ────────────────────────────────────────────
@@ -361,6 +397,7 @@ export class MarketplaceService {
             ),
         );
 
+        await this.invalidateCache();
         return { items: results };
     }
 

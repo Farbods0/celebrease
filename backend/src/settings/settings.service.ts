@@ -1,6 +1,8 @@
 import { MarketplaceService } from "@/marketplace/marketplace.service";
 import { PrismaService } from "@/common/services/prisma.service";
-import { Injectable } from "@nestjs/common";
+import { CACHE_MANAGER } from "@nestjs/cache-manager";
+import { Inject, Injectable } from "@nestjs/common";
+import type { Cache } from "cache-manager";
 import { UpdateSettingsDto } from "./dto/update-settings.dto";
 
 /** Fields safe to expose publicly (no SMTP credentials, no admin-only data).
@@ -30,11 +32,15 @@ const PUBLIC_FIELDS: Record<string, boolean> = {
     marketplaceScope: true,
 };
 
+const PUBLIC_SETTINGS_CACHE_KEY = "settings:public";
+const PUBLIC_SETTINGS_TTL_MS = 1000 * 60 * 5; // 5 minutes
+
 @Injectable()
 export class SettingsService {
     constructor(
         private readonly prisma: PrismaService,
         private readonly marketplace: MarketplaceService,
+        @Inject(CACHE_MANAGER) private readonly cache: Cache,
     ) {}
 
     async get() {
@@ -46,12 +52,24 @@ export class SettingsService {
     }
 
     async getPublic() {
-        return this.prisma.siteSettings.upsert({
+        const cached = await this.cache.get<Record<string, unknown>>(PUBLIC_SETTINGS_CACHE_KEY);
+        if (cached) return cached;
+
+        const existing = await this.prisma.siteSettings.findUnique({
             where: { id: "singleton" },
-            create: { id: "singleton" },
-            update: {},
             select: PUBLIC_FIELDS,
         });
+        const result =
+            existing ??
+            (await this.prisma.siteSettings.upsert({
+                where: { id: "singleton" },
+                create: { id: "singleton" },
+                update: {},
+                select: PUBLIC_FIELDS,
+            }));
+
+        await this.cache.set(PUBLIC_SETTINGS_CACHE_KEY, result, PUBLIC_SETTINGS_TTL_MS);
+        return result;
     }
 
     async update(dto: UpdateSettingsDto) {
@@ -60,7 +78,7 @@ export class SettingsService {
             create: { id: "singleton", ...dto },
             update: dto,
         });
-        await this.marketplace.invalidateCache();
+        await Promise.all([this.cache.del(PUBLIC_SETTINGS_CACHE_KEY), this.marketplace.invalidateCache()]);
         return updated;
     }
 }

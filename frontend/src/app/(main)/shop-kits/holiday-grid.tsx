@@ -10,8 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useSearchParams } from "next/navigation";
-import { useMemo, Suspense, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CatalogFilter, type SortValue } from "./catalog-filter";
 
 const CATEGORY_LABEL: Record<HolidayCategory, string> = {
@@ -33,14 +32,23 @@ function HolidayGridContent({
     initialData?: any;
     sellerCountsByHoliday?: Record<string, number>;
 }) {
-    const searchParams = useSearchParams();
     const { enabled: marketplaceEnabled } = useMarketplaceConfig();
 
-    // Use local state for instant UI updates, initialize from URL
-    const [category, setCategory] = useState(searchParams.get("category") || "");
-    const [searchQuery, setSearchQuery] = useState(searchParams.get("search")?.trim().toLowerCase() || "");
-    const [sort, setSort] = useState<SortValue>((searchParams.get("sort") as SortValue) || "popular");
+    // Use local state for instant UI updates, sync from URL on mount without Suspense layout shift
+    const [category, setCategory] = useState("");
+    const [searchQuery, setSearchQuery] = useState("");
+    const [sort, setSort] = useState<SortValue>("popular");
     const [onlyWithSellers, setOnlyWithSellers] = useState(false);
+
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const cat = params.get("category");
+        const q = params.get("search")?.trim().toLowerCase();
+        const s = params.get("sort") as SortValue | null;
+        if (cat) setCategory(cat);
+        if (q) setSearchQuery(q);
+        if (s) setSort(s);
+    }, []);
 
     const hasAnySellerKits = marketplaceEnabled && Object.keys(sellerCountsByHoliday).length > 0;
 
@@ -153,14 +161,7 @@ function HolidayGridContent({
                         </div>
                     )}
                     {isLoading ? (
-                        <div
-                            style={{
-                                display: "grid",
-                                gridTemplateColumns: "repeat(4, 1fr)",
-                                gap: "24px",
-                            }}
-                            className="catalog-skeleton-grid"
-                        >
+                        <div className="catalog-skeleton-grid grid grid-cols-1 min-[376px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5 lg:gap-6">
                             {[...Array(8)].map((_, i) => (
                                 <Skeleton key={i} className="rounded-[22px]" style={{ aspectRatio: "4/5" }} />
                             ))}
@@ -190,14 +191,7 @@ function HolidayGridContent({
                             </p>
                         </div>
                     ) : (
-                        <div
-                            className="cb-catalog-grid"
-                            style={{
-                                display: "grid",
-                                gridTemplateColumns: "repeat(4, 1fr)",
-                                gap: "24px",
-                            }}
-                        >
+                        <div className="cb-catalog-grid grid grid-cols-1 min-[376px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5 lg:gap-6">
                             {filtered.map((holiday, i) => (
                                 <CatalogCard
                                     key={holiday.id}
@@ -210,26 +204,6 @@ function HolidayGridContent({
                     )}
                 </div>
             </section>
-
-            <style>{`
-                @media (max-width: 980px) {
-                    .cb-catalog-grid, .catalog-skeleton-grid {
-                        grid-template-columns: repeat(3, 1fr) !important;
-                        gap: 20px !important;
-                    }
-                }
-                @media (max-width: 720px) {
-                    .cb-catalog-grid, .catalog-skeleton-grid {
-                        grid-template-columns: repeat(2, 1fr) !important;
-                        gap: 16px !important;
-                    }
-                }
-                @media (max-width: 375px) {
-                    .cb-catalog-grid, .catalog-skeleton-grid {
-                        grid-template-columns: 1fr !important;
-                    }
-                }
-            `}</style>
         </>
     );
 }
@@ -241,11 +215,7 @@ export function HolidayGrid({
     initialData?: any;
     sellerCountsByHoliday?: Record<string, number>;
 }) {
-    return (
-        <Suspense fallback={<div>Loading...</div>}>
-            <HolidayGridContent initialData={initialData} sellerCountsByHoliday={sellerCountsByHoliday} />
-        </Suspense>
-    );
+    return <HolidayGridContent initialData={initialData} sellerCountsByHoliday={sellerCountsByHoliday} />;
 }
 
 function lowestPrice(kits: ApiHoliday["kits"]): number | null {

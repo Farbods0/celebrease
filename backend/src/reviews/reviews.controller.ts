@@ -2,7 +2,7 @@ import { CreateReviewDto } from "@/reviews/dto/create-review.dto";
 import { ListReviewsDto } from "@/reviews/dto/list-reviews.dto";
 import { UpdateReviewDto } from "@/reviews/dto/update-review.dto";
 import { ReviewsService } from "@/reviews/reviews.service";
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Query } from "@nestjs/common";
 import { AllowAnonymous, Roles } from "@thallesp/nestjs-better-auth";
 
 @Controller("/review")
@@ -17,6 +17,7 @@ export class ReviewsController {
 
     @Get("active")
     @AllowAnonymous()
+    @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120")
     getActiveReviews() {
         return this.reviewsService.getActiveReviews();
     }

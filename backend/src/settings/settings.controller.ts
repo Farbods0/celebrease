@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Patch } from "@nestjs/common";
+import { Body, Controller, Get, Header, Patch } from "@nestjs/common";
 import { AllowAnonymous, Roles } from "@thallesp/nestjs-better-auth";
 import { UpdateSettingsDto } from "./dto/update-settings.dto";
 import { SettingsService } from "./settings.service";
@@ -15,6 +15,7 @@ export class SettingsController {
 
     @Get("public")
     @AllowAnonymous()
+    @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120")
     getPublic() {
         return this.settingsService.getPublic();
     }

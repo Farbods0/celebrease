@@ -1,7 +1,7 @@
 import { CreatePlanDto } from "@/plans/dto/create-plan.dto";
 import { UpdatePlanDto } from "@/plans/dto/update-plan.dto";
 import { PlansService } from "@/plans/plans.service";
-import { Body, Controller, Delete, Get, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, Param, Patch, Post } from "@nestjs/common";
 import { AllowAnonymous, Roles } from "@thallesp/nestjs-better-auth";
 
 @Controller("/plan")
@@ -10,6 +10,7 @@ export class PlansController {
 
     @Get()
     @AllowAnonymous()
+    @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120")
     list() {
         return this.plansService.list();
     }

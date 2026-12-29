@@ -35,15 +35,22 @@ export class MarketplaceService {
     }
 
     private async getSettings() {
+        const cacheKey = "marketplace:settings";
+        const cached = await this.cache.get<Awaited<ReturnType<typeof this.prisma.siteSettings.upsert>>>(cacheKey);
+        if (cached) return cached;
+
         const existing = await this.prisma.siteSettings.findUnique({
             where: { id: "singleton" },
         });
-        if (existing) return existing;
-        return this.prisma.siteSettings.upsert({
-            where: { id: "singleton" },
-            create: { id: "singleton" },
-            update: {},
-        });
+        const result =
+            existing ??
+            (await this.prisma.siteSettings.upsert({
+                where: { id: "singleton" },
+                create: { id: "singleton" },
+                update: {},
+            }));
+        await this.setCached(cacheKey, result, PUBLIC_CACHE_TTL_MS);
+        return result;
     }
 
     async checkZipEligibility(zip?: string) {

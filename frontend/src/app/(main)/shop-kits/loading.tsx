@@ -19,20 +19,24 @@ export default function CatalogLoading() {
                 </div>
             </header>
 
+            <div className="border-b border-[var(--cb-line)] py-4 px-6">
+                <div style={{ maxWidth: "var(--cb-max)", margin: "0 auto" }} className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex gap-2">
+                        <Skeleton className="h-9 w-24 rounded-full" />
+                        <Skeleton className="h-9 w-24 rounded-full" />
+                        <Skeleton className="h-9 w-24 rounded-full" />
+                    </div>
+                    <Skeleton className="h-9 w-48 rounded-full" />
+                </div>
+            </div>
+
             <section
                 className="catalog-section"
                 style={{ padding: "clamp(40px,5vw,56px) 24px clamp(72px,8vw,96px)" }}
             >
                 <div style={{ maxWidth: "var(--cb-max)", margin: "0 auto" }}>
-                    <div
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "repeat(4, 1fr)",
-                            gap: "24px",
-                        }}
-                        className="catalog-skeleton-grid"
-                    >
-                        {[...Array(8)].map((_, i) => (
+                    <div className="catalog-skeleton-grid grid grid-cols-1 min-[376px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5 lg:gap-6">
+                        {[...Array(12)].map((_, i) => (
                             <Skeleton key={i} className="rounded-[22px]" style={{ aspectRatio: "4/5" }} />
                         ))}
                     </div>

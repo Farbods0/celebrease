@@ -275,7 +275,7 @@ export function MarketplaceKitDetailClient({
 
             <div className="max-w-[1280px] mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
                 {/* LEFT: Gallery */}
-                <div className="space-y-6 order-1">
+                <div className="space-y-6 order-1 lg:order-none lg:col-start-1 lg:row-start-1">
                     <div className="rounded-[22px] overflow-hidden border bg-muted aspect-square" style={{ borderColor: "var(--cb-line)" }}>
                         {images[activeThumb] ? (
                             <img
@@ -309,7 +309,7 @@ export function MarketplaceKitDetailClient({
                 </div>
 
                 {/* RIGHT: Booking Panel (appears right after gallery on mobile) */}
-                <aside className="space-y-6 order-2 lg:row-span-2">
+                <aside className="space-y-6 order-2 lg:order-none lg:col-start-2 lg:row-start-1 lg:row-span-2">
                     <div className="space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
                             <span
@@ -530,7 +530,7 @@ export function MarketplaceKitDetailClient({
 
                 {/* Included items (appears below booking panel on mobile, left column on desktop) */}
                 {kit.includedItems?.length > 0 && (
-                    <div className="rounded-[22px] border p-6 bg-white dark:bg-card order-3 lg:order-none" style={{ borderColor: "var(--cb-line)" }}>
+                    <div className="rounded-[22px] border p-6 bg-white dark:bg-card order-3 lg:order-none lg:col-start-1 lg:row-start-2" style={{ borderColor: "var(--cb-line)" }}>
                         <h2 className="text-xl font-bold mb-4 text-foreground">What&apos;s Included</h2>
                         <ul className="space-y-2.5">
                             {kit.includedItems.map((item, idx) => (

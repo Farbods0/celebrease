@@ -740,7 +740,7 @@
 }
 .cb-btn-upsell-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0,0,0,0.22); }
 .cb-btn-upsell-ghost {
-  color: rgba(255,255,255,0.9); font-size: 14px; font-weight: 500; height: 44px;
+  color: rgba(255,255,255,0.9); font-size: 14px; font-weight: 500; height: 44px; white-space: nowrap;
   display: flex; align-items: center; justify-content: center;
   border: 1.5px solid rgba(255,255,255,0.45); border-radius: var(--cb-r-pill);
   transition: all .2s; text-decoration: none;

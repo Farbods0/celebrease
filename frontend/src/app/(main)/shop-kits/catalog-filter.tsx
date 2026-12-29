@@ -98,6 +98,8 @@ export function CatalogFilter({ category, setCategory, search, setSearchQuery, s
                                     fontWeight: isActive ? 600 : 500,
                                     cursor: "pointer",
                                     lineHeight: 1,
+                                    whiteSpace: "nowrap",
+                                    flexShrink: 0,
                                     boxShadow: isActive ? "0 4px 12px rgba(155,47,201,0.25)" : "none",
                                     transition: "all .2s",
                                     fontFamily: "inherit",

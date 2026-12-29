@@ -123,4 +123,16 @@ test.describe('Public Routes & Unauthenticated Guard Regression', () => {
     });
     expect(invalidOrError).toBeTruthy();
   });
+
+  test('Shop Kits search handles uppercase input and URL query params', async ({ page }) => {
+    await page.goto('/shop-kits', { waitUntil: 'networkidle' });
+    const searchInput = page.getByLabel('Search holidays');
+    await searchInput.fill('Christmas');
+    await expect(page.locator('.cb-holiday-card')).toHaveCount(1);
+    await expect(page.locator('.cb-holiday-card').first()).toContainText('Christmas');
+
+    await page.goto('/shop-kits?search=Christmas', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByLabel('Search holidays')).toHaveValue('Christmas', { timeout: 10000 });
+    await expect(page.locator('.cb-holiday-card')).toHaveCount(1);
+  });
 });

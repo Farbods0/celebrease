@@ -9,8 +9,8 @@ import { toNumber, slugify } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { CatalogFilter, type SortValue } from "./catalog-filter";
 
 const CATEGORY_LABEL: Record<HolidayCategory, string> = {
@@ -32,23 +32,19 @@ function HolidayGridContent({
     initialData?: any;
     sellerCountsByHoliday?: Record<string, number>;
 }) {
+    const searchParams = useSearchParams();
     const { enabled: marketplaceEnabled } = useMarketplaceConfig();
 
-    // Use local state for instant UI updates, sync from URL on mount without Suspense layout shift
-    const [category, setCategory] = useState("");
-    const [searchQuery, setSearchQuery] = useState("");
-    const [sort, setSort] = useState<SortValue>("popular");
+    const [category, setCategory] = useState(searchParams.get("category") || "");
+    const [searchQuery, setSearchQuery] = useState(searchParams.get("search") || "");
+    const [sort, setSort] = useState<SortValue>((searchParams.get("sort") as SortValue) || "popular");
     const [onlyWithSellers, setOnlyWithSellers] = useState(false);
 
     useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
-        const cat = params.get("category");
-        const q = params.get("search")?.trim().toLowerCase();
-        const s = params.get("sort") as SortValue | null;
-        if (cat) setCategory(cat);
-        if (q) setSearchQuery(q);
-        if (s) setSort(s);
-    }, []);
+        setCategory(searchParams.get("category") || "");
+        setSearchQuery(searchParams.get("search") || "");
+        setSort((searchParams.get("sort") as SortValue) || "popular");
+    }, [searchParams]);
 
     const hasAnySellerKits = marketplaceEnabled && Object.keys(sellerCountsByHoliday).length > 0;
 
@@ -62,9 +58,10 @@ function HolidayGridContent({
     const allHolidays: ApiHoliday[] = useMemo(() => data?.items ?? [], [data]);
 
     const filtered = useMemo(() => {
+        const normalizedQuery = searchQuery.trim().toLowerCase();
         let list = allHolidays.filter((h) => {
             if (category !== "" && h.category !== category) return false;
-            if (searchQuery && !h.name.toLowerCase().includes(searchQuery)) return false;
+            if (normalizedQuery && !h.name.toLowerCase().includes(normalizedQuery)) return false;
             if (onlyWithSellers && !(sellerCountsByHoliday[h.id] > 0)) return false;
             return true;
         });
@@ -208,6 +205,35 @@ function HolidayGridContent({
     );
 }
 
+function CatalogGridSkeleton() {
+    return (
+        <>
+            <div className="border-b border-[var(--cb-line)] py-4 px-6">
+                <div style={{ maxWidth: "var(--cb-max)", margin: "0 auto" }} className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex gap-2">
+                        <Skeleton className="h-9 w-24 rounded-full" />
+                        <Skeleton className="h-9 w-24 rounded-full" />
+                        <Skeleton className="h-9 w-24 rounded-full" />
+                    </div>
+                    <Skeleton className="h-9 w-48 rounded-full" />
+                </div>
+            </div>
+            <section
+                className="catalog-section"
+                style={{ padding: "clamp(40px,5vw,56px) 24px clamp(72px,8vw,96px)" }}
+            >
+                <div style={{ maxWidth: "var(--cb-max)", margin: "0 auto" }}>
+                    <div className="catalog-skeleton-grid grid grid-cols-1 min-[376px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5 lg:gap-6">
+                        {[...Array(12)].map((_, i) => (
+                            <Skeleton key={i} className="rounded-[22px]" style={{ aspectRatio: "4/5" }} />
+                        ))}
+                    </div>
+                </div>
+            </section>
+        </>
+    );
+}
+
 export function HolidayGrid({
     initialData,
     sellerCountsByHoliday,
@@ -215,7 +241,11 @@ export function HolidayGrid({
     initialData?: any;
     sellerCountsByHoliday?: Record<string, number>;
 }) {
-    return <HolidayGridContent initialData={initialData} sellerCountsByHoliday={sellerCountsByHoliday} />;
+    return (
+        <Suspense fallback={<CatalogGridSkeleton />}>
+            <HolidayGridContent initialData={initialData} sellerCountsByHoliday={sellerCountsByHoliday} />
+        </Suspense>
+    );
 }
 
 function lowestPrice(kits: ApiHoliday["kits"]): number | null {

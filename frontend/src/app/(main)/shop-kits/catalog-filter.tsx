@@ -129,7 +129,7 @@ export function CatalogFilter({ category, setCategory, search, setSearchQuery, s
                     </span>
                     <input
                         type="search"
-                        defaultValue={search}
+                        value={search}
                         placeholder="Search holidays…"
                         aria-label="Search holidays"
                         onChange={(e) => update("search", e.target.value)}

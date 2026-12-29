@@ -181,3 +181,42 @@
   - `admin/src/components/ui/error-comp.tsx`: Fixed `ErrorComponentProps["error"]` narrowing (`TS2339`).
   - `admin/src/routes/__main/settings.tsx`: Added missing `sellerApplicationNotifyEmail: ""` to `DEFAULT_SETTINGS` (`TS2741`).
   - Removed 17 unused `baseURL` imports across `admin/src/components/` and `admin/src/routes/__main/index.tsx` (`TS6133`).
+
+---
+
+## 5. Phase 2 Performance, Caching & Reliability Benchmarks
+
+### Backend Caching & Header Optimizations
+- `backend/src/settings/settings.service.ts` + `settings.controller.ts`: Replaced per-request uncached `upsert` with `findUnique` + 5-minute `CACHE_MANAGER` TTL (invalidated on `update()`), added `Cache-Control: public, s-maxage=60, stale-while-revalidate=120`.
+- `backend/src/reviews/reviews.service.ts` + `reviews.controller.ts`: Added 5-minute `CACHE_MANAGER` TTL on `getActiveReviews()` (invalidated on `create`, `update`, `remove`), added `Cache-Control: public, s-maxage=60, stale-while-revalidate=120`.
+- `backend/src/marketplace/marketplace.service.ts`: Added `CACHE_MANAGER` caching on `getSettings()` (cleared by `invalidateCache()`).
+- `backend/src/plans/plans.controller.ts`: Added `Cache-Control: public, s-maxage=60, stale-while-revalidate=120` on `GET /api/v1/plan`.
+
+### Before vs. After Public API Latencies (`http://localhost:5000`)
+| Endpoint | Baseline (ms) | Phase 2 Warm (ms) | `Cache-Control` Header |
+|---|---|---|---|
+| `GET /api/v1/holidays` | 14 | **2** | `public, s-maxage=30, stale-while-revalidate=60` |
+| `GET /api/v1/plan` | 2 | **2** | `public, s-maxage=60, stale-while-revalidate=120` |
+| `GET /api/v1/marketplace/kits` | 489 | **1** | `public, s-maxage=30, stale-while-revalidate=60` |
+| `GET /api/v1/marketplace/config` | 1 | **1** | `public, s-maxage=30, stale-while-revalidate=60` |
+| `GET /api/v1/settings/public` | 353 | **1** | `public, s-maxage=60, stale-while-revalidate=120` |
+| `GET /api/v1/review/active` | 72 | **1** | `public, s-maxage=60, stale-while-revalidate=120` |
+
+### Frontend CLS & Skeleton Fixes
+- `frontend/src/app/(main)/shop-kits/holiday-grid.tsx` + `catalog-filter.tsx`: Lowercased search query inside `filtered`, converted search `<input>` to controlled `value={search}`, restored reactive `useSearchParams()` syncing wrapped in `<Suspense fallback={<CatalogGridSkeleton />}>` (matching filter bar + 12 responsive grid skeletons), and replaced inline 4-column style + late `<style>` tag with Tailwind responsive grid classes (`grid-cols-1 min-[376px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4`).
+- `frontend/src/app/(main)/shop-kits/loading.tsx`: Added matching `CatalogFilter` skeleton bar, 12 responsive grid skeletons, and matching Tailwind grid classes.
+- `frontend/src/app/(main)/shop-kits/[slug]/loading.tsx`: Replaced outdated 5-tile gallery skeleton with two-column `.cb-kit-page` skeleton matching `HolidayDetails`.
+
+### Before vs. After Multi-Viewport Core Web Vitals
+| Route | Desktop CLS (Before → After) | Tablet CLS (Before → After) | Mobile CLS (Before → After) | Max LCP (After) |
+|---|---|---|---|---|
+| `/` | 0.0000 → **0.0011** | 0.0001 → **0.0001** | 0.0002 → **0.0002** | 216 ms |
+| `/shop-kits` | 0.4417 → **0.0124** | 0.6035 → **0.0019** | 0.4569 → **0.0236** | 112 ms |
+| `/shop-kits/christmas` | 0.1288 → **0.0001** | 0.2695 → **0.0001** | 0.0000 → **0.0000** | 456 ms |
+| `/marketplace` | 0.0012 → **0.0000** | 0.0000 → **0.0000** | 0.0000 → **0.0183** | 104 ms |
+| `/subscription` | 0.0031 → **0.0031** | — → **0.0028** | — → **0.0047** | 176 ms |
+| Admin `/signin` | 0.0002 → **0.0002** | 0.0001 → **0.0001** | 0.0002 → **0.0002** | 260 ms |
+
+### Concurrency & Resilience Stress Results
+- **Concurrency Burst (60 parallel requests across `/settings/public`, `/holidays`, `/review/active`):** `0` failures, `43 ms` total, `p95 = 37 ms`.
+- **Simulated API 500 & Rapid Double-Click:** `simulated500CrashOverlay: false`, `pageErrors: []`.

@@ -28,61 +28,61 @@ export class KitsController {
     }
 
     @Get("admin")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     listAll(@Query("holidayId") holidayId?: string) {
         return this.kitsService.listAll(holidayId);
     }
 
     @Get(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     get(@Param("id") id: string) {
         return this.kitsService.getById(id);
     }
 
     @Post()
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     create(@Body() dto: CreateKitDto) {
         return this.kitsService.create(dto);
     }
 
     @Patch(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     update(@Param("id") id: string, @Body() dto: UpdateKitDto) {
         return this.kitsService.update(id, dto);
     }
 
     @Delete(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     remove(@Param("id") id: string) {
         return this.kitsService.remove(id);
     }
 
     @Post(":id/items")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     addItem(@Param("id") id: string, @Body() dto: AddKitItemDto) {
         return this.kitsService.addItem(id, dto);
     }
 
     @Delete(":id/items/:kitItemId")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     removeItem(@Param("id") id: string, @Param("kitItemId") kitItemId: string) {
         return this.kitsService.removeItem(id, kitItemId);
     }
 
     @Post(":id/preview-items")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     addPreviewItem(@Param("id") id: string, @Body() dto: AddKitPreviewItemDto) {
         return this.kitsService.addPreviewItem(id, dto);
     }
 
     @Delete(":id/preview-items/:previewItemId")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     removePreviewItem(@Param("id") id: string, @Param("previewItemId") previewItemId: string) {
         return this.kitsService.removePreviewItem(id, previewItemId);
     }
 
     @Patch(":id/preview-items/reorder")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     reorderPreviewItems(@Param("id") id: string, @Body() dto: ReorderKitPreviewItemsDto) {
         return this.kitsService.reorderPreviewItems(id, dto);
     }

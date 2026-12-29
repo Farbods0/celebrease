@@ -17,7 +17,7 @@ export class HolidaysController {
     }
 
     @Get("admin")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     listAll() {
         return this.holidaysService.listAll();
     }
@@ -47,31 +47,31 @@ export class HolidaysController {
     }
 
     @Post()
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     create(@Body() dto: CreateHolidayDto) {
         return this.holidaysService.create(dto);
     }
 
     @Patch(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     update(@Param("id") id: string, @Body() dto: UpdateHolidayDto) {
         return this.holidaysService.update(id, dto);
     }
 
     @Delete(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     remove(@Param("id") id: string) {
         return this.holidaysService.remove(id);
     }
 
     @Post(":id/addons")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     addAddOn(@Param("id") id: string, @Body() dto: AddHolidayAddOnDto) {
         return this.holidaysService.addAddOn(id, dto);
     }
 
     @Delete(":id/addons/:addOnId")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     removeAddOn(@Param("id") id: string, @Param("addOnId") addOnId: string) {
         return this.holidaysService.removeAddOn(id, addOnId);
     }

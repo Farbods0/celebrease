@@ -4,7 +4,7 @@ import { UpdateSettingsDto } from "./dto/update-settings.dto";
 import { SettingsService } from "./settings.service";
 
 @Controller("settings")
-@Roles(["admin", "superadmin"])
+@Roles(["developer", "admin", "superadmin"])
 export class SettingsController {
     constructor(private readonly settingsService: SettingsService) {}
 

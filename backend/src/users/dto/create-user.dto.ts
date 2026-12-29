@@ -10,7 +10,7 @@ export class CreateUserDto {
     email: string;
 
     @IsOptional()
-    @IsIn(["admin", "user"])
+    @IsIn(["developer", "admin", "seller", "user"])
     role?: string = "user";
 
     @IsOptional()

@@ -16,31 +16,31 @@ export class PlansController {
     }
 
     @Get("admin")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     listAll() {
         return this.plansService.listAll();
     }
 
     @Get(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     get(@Param("id") id: string) {
         return this.plansService.getById(id);
     }
 
     @Post()
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     create(@Body() dto: CreatePlanDto) {
         return this.plansService.create(dto);
     }
 
     @Patch(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     update(@Param("id") id: string, @Body() dto: UpdatePlanDto) {
         return this.plansService.update(id, dto);
     }
 
     @Delete(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     remove(@Param("id") id: string) {
         return this.plansService.remove(id);
     }

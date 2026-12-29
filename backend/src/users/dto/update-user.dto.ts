@@ -8,7 +8,7 @@ export class UpdateUserDto {
     name?: string;
 
     @IsOptional()
-    @IsIn(["admin", "user"])
+    @IsIn(["developer", "admin", "seller", "user"])
     role?: string;
 
     @IsOptional()

@@ -16,37 +16,37 @@ export class AddOnsController {
     }
 
     @Get("admin")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     listAll() {
         return this.addOnsService.listAll();
     }
 
     @Get(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     get(@Param("id") id: string) {
         return this.addOnsService.getById(id);
     }
 
     @Post()
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     create(@Body() dto: CreateAddOnDto) {
         return this.addOnsService.create(dto);
     }
 
     @Patch(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     update(@Param("id") id: string, @Body() dto: UpdateAddOnDto) {
         return this.addOnsService.update(id, dto);
     }
 
     @Delete(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     remove(@Param("id") id: string) {
         return this.addOnsService.remove(id);
     }
 
     @Patch(":id/adjust-stock")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     adjustStock(@Param("id") id: string, @Body() dto: AdjustStockDto) {
         return this.addOnsService.adjustStock(id, dto);
     }

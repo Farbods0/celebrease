@@ -14,25 +14,27 @@ export type ApiUser = {
     updatedAt: string;
 };
 
+export type UserRole = "superadmin" | "developer" | "admin" | "seller" | "user";
+
 export type ListUsersParams = {
     page?: string;
     limit?: string;
     search?: string;
-    role?: "admin" | "user";
+    role?: UserRole;
 };
 
 export type CreateUserPayload = {
     name: string;
     email: string;
     password: string;
-    role?: "admin" | "user";
+    role?: Exclude<UserRole, "superadmin">;
     phone?: string;
     region?: string;
 };
 
 export type UpdateUserPayload = {
     name: string;
-    role?: "admin" | "user";
+    role?: Exclude<UserRole, "superadmin">;
     banned: boolean;
     phone?: string;
     region?: string;

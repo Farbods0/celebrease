@@ -7,7 +7,7 @@ export class DashboardController {
     constructor(private readonly dashboard: DashboardService) {}
 
     @Get("stats")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     getStats() {
         return this.dashboard.getStats();
     }

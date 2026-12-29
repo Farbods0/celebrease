@@ -13,11 +13,14 @@ type UserFormProps = {
     onClose: () => void;
 };
 
+const assignableRoles = ["developer", "admin", "seller", "user"] as const;
+type AssignableRole = (typeof assignableRoles)[number];
+
 const createSchema = z.object({
     name: z.string().min(2, "Name is required").max(64),
     email: z.string().email("Enter a valid email address"),
     password: z.string().min(8, "Password must be at least 8 characters").max(64),
-    role: z.enum(["admin", "user"]),
+    role: z.enum(assignableRoles),
     banned: z.boolean(),
     phone: z.string().max(32),
     region: z.string().max(64),
@@ -27,7 +30,7 @@ const updateSchema = z.object({
     name: z.string().min(2, "Name is required").max(64),
     email: z.string().email("Enter a valid email address"),
     password: z.string(),
-    role: z.enum(["admin", "user"]),
+    role: z.enum(assignableRoles),
     banned: z.boolean(),
     phone: z.string().max(32),
     region: z.string().max(64),
@@ -43,7 +46,7 @@ export function UserForm({ user, onClose }: UserFormProps) {
             name: user?.name ?? "",
             email: user?.email ?? "",
             password: "",
-            role: (user?.role ?? "user") as "admin" | "user",
+            role: (user?.role === "superadmin" ? "admin" : (user?.role ?? "user")) as AssignableRole,
             banned: user?.banned ?? false,
             phone: user?.phone ?? "",
             region: user?.region ?? "",
@@ -106,18 +109,26 @@ export function UserForm({ user, onClose }: UserFormProps) {
                     </form.AppField>
                 ) : null}
 
-                <form.AppField name="role">
-                    {(field) => (
-                        <field.FormSelect
-                            label="Role"
-                            options={[
-                                { value: "user", label: "User" },
-                                { value: "admin", label: "Admin" },
-                            ]}
-                            disabled={authUser.role !== "superadmin"}
-                        />
-                    )}
-                </form.AppField>
+                {user?.role === "superadmin" ? (
+                    <div className="rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                        <strong>Role:</strong> Super User (Owner only — locked)
+                    </div>
+                ) : (
+                    <form.AppField name="role">
+                        {(field) => (
+                            <field.FormSelect
+                                label="Role"
+                                options={[
+                                    { value: "user", label: "Consumer (Storefront)" },
+                                    { value: "seller", label: "Seller (Marketplace Portal)" },
+                                    { value: "developer", label: "Developer (Config & Catalog)" },
+                                    { value: "admin", label: "Admin (Operations)" },
+                                ]}
+                                disabled={authUser.role !== "superadmin"}
+                            />
+                        )}
+                    </form.AppField>
+                )}
 
                 <div className="grid grid-cols-2 gap-3">
                     <form.AppField name="phone">{(field) => <field.FormInput label="Phone" placeholder="Optional" />}</form.AppField>

@@ -28,12 +28,14 @@ export class UsersService {
         const { page, limit, search, role } = query;
         const skip = (page - 1) * limit;
 
-        // Superadmins see all roles (user, admin, superadmin); admins see users
-        // and other admins (but not superadmins). Restricting role visibility is
-        // intentional so a regular admin can't escalate by editing a superadmin.
-        const visibleRoles = session.user.role === "superadmin" ? ["user", "admin", "superadmin"] : ["user", "admin"];
+        // Superadmins see all roles (user, seller, admin, developer, superadmin);
+        // admins see users, sellers, and other admins (not superadmin or developer).
+        const visibleRoles =
+            session.user.role === "superadmin"
+                ? ["user", "seller", "admin", "developer", "superadmin"]
+                : ["user", "seller", "admin"];
         // When the user filters by role from the UI, intersect with the visible set.
-        const effectiveRoles = role === "admin" ? visibleRoles.filter((r) => r !== "user") : role === "user" ? ["user"] : visibleRoles;
+        const effectiveRoles = role ? visibleRoles.filter((r) => r === role) : visibleRoles;
 
         const where = {
             role: { in: effectiveRoles },

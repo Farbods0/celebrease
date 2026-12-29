@@ -16,37 +16,37 @@ export class InventoryController {
     }
 
     @Get("admin")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     listAll() {
         return this.inventoryService.listAll();
     }
 
     @Get(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     get(@Param("id") id: string) {
         return this.inventoryService.getById(id);
     }
 
     @Post()
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     create(@Body() dto: CreateItemDto) {
         return this.inventoryService.create(dto);
     }
 
     @Patch(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     update(@Param("id") id: string, @Body() dto: UpdateItemDto) {
         return this.inventoryService.update(id, dto);
     }
 
     @Delete(":id")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     remove(@Param("id") id: string) {
         return this.inventoryService.remove(id);
     }
 
     @Patch(":id/adjust-stock")
-    @Roles(["admin", "superadmin"])
+    @Roles(["developer", "admin", "superadmin"])
     adjustStock(@Param("id") id: string, @Body() dto: AdjustStockDto) {
         return this.inventoryService.adjustStock(id, dto);
     }

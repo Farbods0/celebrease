@@ -95,6 +95,29 @@ const CRUMB: Record<string, string> = {
     "/marketplace/settings": "Marketplace Settings",
 };
 
+const DEVELOPER_ALLOWED_LINKS = new Set([
+    "/",
+    "/holidays",
+    "/kits",
+    "/inventory",
+    "/addons",
+    "/plans",
+    "/marketplace/listings",
+    "/marketplace/settings",
+    "/settings",
+]);
+
+function roleLabel(role?: string | null) {
+    switch (role) {
+        case "superadmin":
+            return "Super User";
+        case "developer":
+            return "Developer";
+        default:
+            return "Admin";
+    }
+}
+
 function getInitials(str?: string | null) {
     return (str?.match(/\b(\w)/g) ?? []).slice(0, 2).join("").toUpperCase() || "CB";
 }
@@ -153,35 +176,42 @@ export function Sidebar({
                 )}
             </div>
             <nav className="sb-nav" aria-label="Admin navigation">
-                {NAV_GROUPS.map((g) => (
-                    <div key={g.group}>
-                        <div className="sb-group">{g.group}</div>
-                        {g.items.map((item) => {
-                            const count = item.badgeKey ? badges?.[item.badgeKey] ?? 0 : 0;
-                            return (
-                                <Link
-                                    key={item.link}
-                                    to={item.link}
-                                    className="sb-item"
-                                    activeOptions={{ exact: item.link === "/" }}
-                                    activeProps={{ className: "sb-item active" }}
-                                    onClick={onNavigate}
-                                >
-                                    <span className="ic">{createElement(item.icon, { className: "size-[17px]" })}</span>
-                                    <span>{item.label}</span>
-                                    {count > 0 && <span className="sb-badge">{count}</span>}
-                                </Link>
-                            );
-                        })}
-                    </div>
-                ))}
+                {NAV_GROUPS.map((g) => {
+                    const visibleItems =
+                        user?.role === "developer"
+                            ? g.items.filter((item) => DEVELOPER_ALLOWED_LINKS.has(item.link))
+                            : g.items;
+                    if (visibleItems.length === 0) return null;
+                    return (
+                        <div key={g.group}>
+                            <div className="sb-group">{g.group}</div>
+                            {visibleItems.map((item) => {
+                                const count = item.badgeKey ? badges?.[item.badgeKey] ?? 0 : 0;
+                                return (
+                                    <Link
+                                        key={item.link}
+                                        to={item.link}
+                                        className="sb-item"
+                                        activeOptions={{ exact: item.link === "/" }}
+                                        activeProps={{ className: "sb-item active" }}
+                                        onClick={onNavigate}
+                                    >
+                                        <span className="ic">{createElement(item.icon, { className: "size-[17px]" })}</span>
+                                        <span>{item.label}</span>
+                                        {count > 0 && <span className="sb-badge">{count}</span>}
+                                    </Link>
+                                );
+                            })}
+                        </div>
+                    );
+                })}
             </nav>
             <div className="sb-foot">
                 <div className="sb-user">
                     <div className="av">{getInitials(user?.name)}</div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                         <div className="nm">{user?.name ?? "Admin"}</div>
-                        <div className="rl">{user?.role === "superadmin" ? "Super Admin" : "Admin"}</div>
+                        <div className="rl">{roleLabel(user?.role)}</div>
                     </div>
                     <button
                         type="button"

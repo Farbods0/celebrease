@@ -21,11 +21,15 @@ function avatarTint(id: string) {
 function roleBadge(role: string) {
     switch (role) {
         case "superadmin":
-            return { cls: "role-super", label: "Super Admin" };
+            return { cls: "role-super", label: "Super User" };
+        case "developer":
+            return { cls: "role-dev", label: "Developer" };
         case "admin":
             return { cls: "role-admin", label: "Admin" };
+        case "seller":
+            return { cls: "role-seller", label: "Seller" };
         default:
-            return { cls: "role-staff", label: "User" };
+            return { cls: "role-staff", label: "Consumer" };
     }
 }
 

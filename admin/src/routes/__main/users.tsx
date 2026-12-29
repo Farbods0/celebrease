@@ -13,7 +13,7 @@ const searchSchema = z.object({
     page: z.string().optional(),
     limit: z.string().optional(),
     search: z.string().optional(),
-    role: z.enum(["admin", "user"]).optional(),
+    role: z.enum(["superadmin", "developer", "admin", "seller", "user"]).optional(),
 });
 
 export const Route = createFileRoute("/__main/users")({
@@ -28,7 +28,9 @@ const STYLES = `
 /* Role badges */
 .role-badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:4px 11px;border-radius:20px;letter-spacing:.02em}
 .role-super{background:var(--brand-gradient);color:#fff}
+.role-dev{background:#E0F2FE;color:#0369A1}
 .role-admin{background:#F3E8FB;color:var(--brand-purple)}
+.role-seller{background:#FEF3C7;color:#B45309}
 .role-staff{background:var(--blue-bg);color:var(--blue)}
 .role-viewer{background:var(--bg);color:var(--ink-muted);border:1px solid var(--line)}
 
@@ -106,7 +108,7 @@ function RouteComponent() {
 
     const kpis = useMemo(() => {
         const total = items.length;
-        const admins = items.filter((u) => u.role === "admin" || u.role === "superadmin").length;
+        const admins = items.filter((u) => u.role === "admin" || u.role === "superadmin" || u.role === "developer").length;
         const banned = items.filter((u) => u.banned).length;
         const active = items.filter((u) => !u.banned).length;
         return { total, admins, banned, active };
@@ -116,7 +118,7 @@ function RouteComponent() {
         navigate({ search: (prev) => ({ ...prev, search: value || undefined, page: undefined }) });
     };
 
-    const handleRoleFilter = (role: "admin" | "user" | undefined) => {
+    const handleRoleFilter = (role: "superadmin" | "developer" | "admin" | "seller" | "user" | undefined) => {
         navigate({ search: (prev) => ({ ...prev, role, page: undefined }) });
     };
 
@@ -198,11 +200,24 @@ function RouteComponent() {
                         <select
                             className="filter-select"
                             value={search.role ?? ""}
-                            onChange={(e) => handleRoleFilter((e.target.value || undefined) as "admin" | "user" | undefined)}
+                            onChange={(e) =>
+                                handleRoleFilter(
+                                    (e.target.value || undefined) as
+                                        | "superadmin"
+                                        | "developer"
+                                        | "admin"
+                                        | "seller"
+                                        | "user"
+                                        | undefined,
+                                )
+                            }
                         >
                             <option value="">All roles</option>
+                            <option value="superadmin">Super User</option>
+                            <option value="developer">Developer</option>
                             <option value="admin">Admin</option>
-                            <option value="user">User</option>
+                            <option value="seller">Seller</option>
+                            <option value="user">Consumer</option>
                         </select>
                     </div>
                 </div>
@@ -224,34 +239,85 @@ function RouteComponent() {
                 </div>
             </div>
 
-            {/* Roles legend */}
-            <div className="roles-legend">
-                <h4>Role permissions reference</h4>
-                <div className="legend-grid">
-                    <div className="legend-item">
-                        <div className="l-title">
-                            <span className="role-badge role-super">Super Admin</span>
+            {/* Roles legend & Cross-Site Permission Mapping */}
+            <div className="roles-legend space-y-5">
+                <div>
+                    <h4>Role permissions &amp; cross-site mapping</h4>
+                    <div className="legend-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
+                        <div className="legend-item">
+                            <div className="l-title">
+                                <span className="role-badge role-super">Super User</span>
+                            </div>
+                            <div className="l-desc">
+                                Owner only. Full unrestricted access to Admin Portal, Developer Config, Users/Roles, Payouts, Seller Portal, and Consumer Storefront.
+                            </div>
                         </div>
-                        <div className="l-desc">
-                            Full unrestricted access. Can manage all resources, team members, billing, and settings. Only one per account.
+                        <div className="legend-item">
+                            <div className="l-title">
+                                <span className="role-badge role-dev">Developer</span>
+                            </div>
+                            <div className="l-desc">
+                                Developer view in Admin. Configures Site Settings, Marketplace Settings, Pricing Bands, Regions, Catalog &amp; Plans. No access to Payouts or User/Role elevation.
+                            </div>
+                        </div>
+                        <div className="legend-item">
+                            <div className="l-title">
+                                <span className="role-badge role-admin">Admin</span>
+                            </div>
+                            <div className="l-desc">
+                                Operations Admin. Manages catalog, orders, returns, customers, sellers, payouts, and consumer/seller users. Cannot edit Super User or Developer.
+                            </div>
+                        </div>
+                        <div className="legend-item">
+                            <div className="l-title">
+                                <span className="role-badge role-seller">Seller</span>
+                            </div>
+                            <div className="l-desc">
+                                Seller Portal on consumer site (/sell/dashboard, /sell/listings/*) plus Consumer browsing/checkout. Blocked from Admin Portal.
+                            </div>
+                        </div>
+                        <div className="legend-item">
+                            <div className="l-title">
+                                <span className="role-badge role-staff">Consumer</span>
+                            </div>
+                            <div className="l-desc">
+                                Standard Consumer storefront (/shop-kits, /marketplace, /cart, /account, /wishlist). Blocked from Admin Portal &amp; Seller listings until approved.
+                            </div>
                         </div>
                     </div>
-                    <div className="legend-item">
-                        <div className="l-title">
-                            <span className="role-badge role-admin">Admin</span>
-                        </div>
-                        <div className="l-desc">
-                            Can manage catalog, orders, customers, inventory, and invite users. Cannot remove the Super Admin.
-                        </div>
-                    </div>
-                    <div className="legend-item">
-                        <div className="l-title">
-                            <span className="role-badge role-staff">User</span>
-                        </div>
-                        <div className="l-desc">
-                            Standard customer account. Browses the catalog, subscribes to plans, and rents kits on the storefront.
-                        </div>
-                    </div>
+                </div>
+
+                <div style={{ overflowX: "auto" }}>
+                    <table style={{ width: "100%", fontSize: 12.5, borderCollapse: "collapse" }}>
+                        <thead>
+                            <tr style={{ borderBottom: "1px solid var(--line)", textAlign: "left", color: "var(--ink-soft)" }}>
+                                <th style={{ padding: "8px 10px" }}>Role</th>
+                                <th style={{ padding: "8px 10px" }}>Admin Portal</th>
+                                <th style={{ padding: "8px 10px" }}>Dev Config &amp; Settings</th>
+                                <th style={{ padding: "8px 10px" }}>Users &amp; Payouts</th>
+                                <th style={{ padding: "8px 10px" }}>Seller Portal (/sell)</th>
+                                <th style={{ padding: "8px 10px" }}>Consumer Storefront</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {[
+                                ["Super User (Owner)", "Full", "Full", "Full", "Full", "Full"],
+                                ["Developer View", "Config + Catalog", "Full", "No", "Preview", "Full"],
+                                ["Admin", "Operations", "Read / Ops", "Ops (no Super User)", "No", "Full"],
+                                ["Seller View", "Blocked", "No", "Own Payouts Only", "Full (/sell/*)", "Full"],
+                                ["Consumer View", "Blocked", "No", "No", "Apply Only", "Full"],
+                            ].map(([role, adminAccess, devAccess, userPayoutAccess, sellerAccess, consumerAccess]) => (
+                                <tr key={role} style={{ borderBottom: "1px solid var(--line)" }}>
+                                    <td style={{ padding: "8px 10px", fontWeight: 600 }}>{role}</td>
+                                    <td style={{ padding: "8px 10px" }}>{adminAccess}</td>
+                                    <td style={{ padding: "8px 10px" }}>{devAccess}</td>
+                                    <td style={{ padding: "8px 10px" }}>{userPayoutAccess}</td>
+                                    <td style={{ padding: "8px 10px" }}>{sellerAccess}</td>
+                                    <td style={{ padding: "8px 10px" }}>{consumerAccess}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
                 </div>
             </div>
 

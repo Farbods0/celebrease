@@ -49,9 +49,9 @@ export const validateSession = async () => {
             throw redirect({ to: "/signin" });
         } else if (!data.user.emailVerified) {
             throw redirect({ to: "/verification", search: { user: data.user.email, type: "signup" } });
-        } else if (data.user.role !== "admin" && data.user.role !== "superadmin") {
+        } else if (data.user.role !== "admin" && data.user.role !== "superadmin" && data.user.role !== "developer") {
             await auth.signOut();
-            toast.error("Only admins can access the admin portal.");
+            toast.error("Only staff accounts (Super User, Developer, Admin) can access the admin portal.");
             throw redirect({ to: "/signin" });
         } else {
             return { user: data.user, session: data.session };

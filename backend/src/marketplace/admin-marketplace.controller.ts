@@ -9,7 +9,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from "@
 import { Roles } from "@thallesp/nestjs-better-auth";
 
 @Controller("admin/marketplace")
-@Roles(["admin", "superadmin"])
+@Roles(["developer", "admin", "superadmin"])
 export class AdminMarketplaceController {
     constructor(
         private readonly marketplace: MarketplaceService,
@@ -72,11 +72,13 @@ export class AdminMarketplaceController {
     }
 
     @Get("payouts")
+    @Roles(["admin", "superadmin"])
     listPayouts() {
         return this.payouts.listPayouts();
     }
 
     @Post("payouts/:orderId/release")
+    @Roles(["admin", "superadmin"])
     releasePayout(@Param("orderId") orderId: string) {
         return this.payouts.releaseOrderPayout(orderId);
     }

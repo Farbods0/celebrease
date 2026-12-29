@@ -20,6 +20,6 @@ export class ListUsersDto {
     search?: string;
 
     @IsOptional()
-    @IsIn(["admin", "user"])
-    role?: "admin" | "user";
+    @IsIn(["superadmin", "developer", "admin", "seller", "user"])
+    role?: "superadmin" | "developer" | "admin" | "seller" | "user";
 }

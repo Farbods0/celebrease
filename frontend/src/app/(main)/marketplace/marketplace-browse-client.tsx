@@ -89,6 +89,7 @@ export function MarketplaceBrowseClient({
     const kits: MarketplaceKit[] = (kitsData?.items ?? []).filter((kit) => {
         if (holidayId && kit.holidayId !== holidayId) return false;
         if (tier && kit.tier !== tier) return false;
+        if (appliedZip && kit.bookableForZip === false) return false;
         return true;
     });
     const holidays = initialHolidays;

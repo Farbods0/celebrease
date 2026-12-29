@@ -651,20 +651,16 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
                                         fontSize: 12,
                                     }}
                                 >
-                                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontWeight: 700, color: "var(--cb-purple)", marginBottom: 4 }}>
+                                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontWeight: 700, color: "var(--cb-purple)", marginBottom: 2 }}>
                                         <span>
-                                            Best Carrier: {shippingEstimate.recommended.service} ({shippingEstimate.recommended.estimatedDeliveryWindow})
+                                            Estimated delivery: {shippingEstimate.recommended.estimatedDeliveryWindow}
                                         </span>
                                         <span style={{ color: "#15803D" }}>
-                                            Included (Free both ways)
+                                            Free both ways
                                         </span>
                                     </div>
-                                    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 6, color: "var(--cb-ink-muted)" }}>
-                                        {shippingEstimate.quotes.map((q) => (
-                                            <div key={q.carrier} style={{ fontSize: 11 }}>
-                                                <strong>{q.carrier}</strong>: ${q.rate.toFixed(2)} value ({q.estimatedDeliveryWindow})
-                                            </div>
-                                        ))}
+                                    <div style={{ fontSize: 11, color: "var(--cb-ink-muted)" }}>
+                                        Auto-routed via {shippingEstimate.recommended.service}
                                     </div>
                                 </div>
                             )}

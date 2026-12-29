@@ -148,21 +148,20 @@ test.describe('Public Routes & Unauthenticated Guard Regression', () => {
 
     // 3 digits trigger auto-calculation immediately without a Check button
     await zipInput.fill('941');
-    await expect(page.getByText(/Best Carrier:/i)).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText(/Included \(Free both ways\)/i)).toBeVisible();
-    await expect(page.getByText(/UPS:\s*\$\d+\.\d{2} value/)).toBeVisible();
-    await expect(page.getByText(/FedEx:\s*\$\d+\.\d{2} value/)).toBeVisible();
+    await expect(page.getByText(/Estimated delivery:/i)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/Free both ways/i).first()).toBeVisible();
+    await expect(page.getByText(/Auto-routed via/i)).toBeVisible();
 
-    const localRateText = await page.getByText(/Best Carrier:/i).textContent();
+    const localRateText = await page.getByText(/Estimated delivery:/i).textContent();
     await zipInput.fill('10001');
-    await expect(page.getByText(/Best Carrier:.*4–6 business days/i)).toBeVisible({ timeout: 10000 });
-    const eastCoastText = await page.getByText(/Best Carrier:/i).textContent();
+    await expect(page.getByText(/Estimated delivery:.*4–6 business days/i)).toBeVisible({ timeout: 10000 });
+    const eastCoastText = await page.getByText(/Estimated delivery:/i).textContent();
     expect(eastCoastText).not.toEqual(localRateText);
 
     // Clear resets the input and estimate cleanly
     await zipInput.locator('..').getByRole('button', { name: 'Clear' }).click();
     await expect(zipInput).toHaveValue('');
-    await expect(page.getByText(/Best Carrier:/i)).not.toBeVisible();
+    await expect(page.getByText(/Estimated delivery:/i)).not.toBeVisible();
   });
 
   test('Marketplace kit detail auto-calculates UPS/FedEx shipping rate & pickup eligibility on ZIP entry', async ({ page }) => {
@@ -174,15 +173,16 @@ test.describe('Public Routes & Unauthenticated Guard Regression', () => {
     await expect(page.getByText(/Type 1 more digit to auto-calculate/i)).toBeVisible();
 
     await zipInput.fill('94107');
-    await expect(page.getByText(/Best Rate:/i)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/Estimated delivery:/i)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/Best rate auto-selected via/i)).toBeVisible();
     await expect(page.getByText(/Local pickup & delivery eligible/i)).toBeVisible();
 
     await zipInput.fill('10001');
     await expect(page.getByText(/Nationwide shipping available to this ZIP/i)).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText(/Best Rate:.*4–6 business days/i)).toBeVisible();
+    await expect(page.getByText(/Estimated delivery:.*4–6 business days/i)).toBeVisible();
 
     await zipInput.locator('..').getByRole('button', { name: 'Clear' }).click();
     await expect(zipInput).toHaveValue('');
-    await expect(page.getByText(/Best Rate:/i)).not.toBeVisible();
+    await expect(page.getByText(/Estimated delivery:/i)).not.toBeVisible();
   });
 });

@@ -500,37 +500,19 @@ export function MarketplaceKitDetailClient({
                                     Unable to calculate carrier rates for this ZIP right now.
                                 </p>
                             )}
-                            {shippingEstimate?.valid && shippingEstimate.quotes.length > 0 && (
-                                <div className="rounded-xl border p-3 space-y-2 bg-muted/20" style={{ borderColor: "var(--cb-line)" }}>
-                                    <div className="flex items-center justify-between text-xs font-semibold">
+                            {shippingEstimate?.valid && shippingEstimate.recommended && (
+                                <div className="rounded-xl border p-3 space-y-1 bg-muted/20" style={{ borderColor: "var(--cb-line)" }}>
+                                    <div className="flex items-center justify-between gap-2 text-xs font-semibold">
                                         <span style={{ color: "var(--cb-purple)" }}>
-                                            Best Rate: {shippingEstimate.recommended?.service} ({shippingEstimate.recommended?.estimatedDeliveryWindow})
+                                            Estimated delivery: {shippingEstimate.recommended.estimatedDeliveryWindow}
                                         </span>
-                                        {shippingEstimate.savingsVsOtherCarrier > 0 && (
-                                            <span className="text-emerald-600">
-                                                Save {fmtMoney(shippingEstimate.savingsVsOtherCarrier)}
-                                            </span>
-                                        )}
+                                        <span className="font-bold text-foreground">
+                                            {fmtMoney(shippingEstimate.recommended.rate)}
+                                        </span>
                                     </div>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        {shippingEstimate.quotes.map((q) => {
-                                            const isBest = q.carrier === shippingEstimate.recommended?.carrier;
-                                            return (
-                                                <div
-                                                    key={q.carrier}
-                                                    className={`rounded-lg border px-2.5 py-1.5 text-xs ${
-                                                        isBest ? "border-primary/50 bg-primary/5 font-semibold" : "border-border text-muted-foreground"
-                                                    }`}
-                                                >
-                                                    <div className="flex justify-between">
-                                                        <span>{q.carrier}</span>
-                                                        <span>{fmtMoney(q.rate)}</span>
-                                                    </div>
-                                                    <div className="text-[11px] opacity-80">{q.estimatedDeliveryWindow}</div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
+                                    <p className="text-[11px] text-muted-foreground">
+                                        Best rate auto-selected via {shippingEstimate.recommended.service}
+                                    </p>
                                 </div>
                             )}
                             {zipChecked && eligibility && (

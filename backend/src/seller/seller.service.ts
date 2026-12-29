@@ -198,7 +198,9 @@ export class SellerService {
         const clientOrigins = (this.config.get<string>("client") || "").split(",").map((s) => s.trim());
         const adminUrl = clientOrigins.find((u) => u.includes("admin")) || "https://admin.celebrease.com";
 
-        this.logger.log(`[MARKETPLACE] New seller application "${seller.displayName}" (${seller.city}, ${seller.state}) -> notifying ${recipients.join(", ")}`);
+        this.logger.log(
+            `[MARKETPLACE] New seller application "${seller.displayName}" (${seller.city}, ${seller.state}) -> notifying ${recipients.join(", ")}`,
+        );
 
         await this.email.sendSellerApplicationNotification({
             to: recipients,

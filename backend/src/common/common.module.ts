@@ -23,23 +23,29 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
                     }),
                     emailVerification: {
                         sendOnSignUp: true,
-                        sendVerificationEmail: async (data) => {
+                        sendVerificationEmail: (data) => {
                             console.log(`[AUTH] Verification link for ${data.user.email}: ${data.url}`);
-                            emailService.verifyEmail({
-                                email: data.user.email,
-                                url: data.url,
-                            }).catch(err => console.error("Failed to send verification email:", err));
+                            void emailService
+                                .verifyEmail({
+                                    email: data.user.email,
+                                    url: data.url,
+                                })
+                                .catch((err) => console.error("Failed to send verification email:", err));
+                            return Promise.resolve();
                         },
                     },
                     emailAndPassword: {
                         enabled: true,
                         requireVerification: true,
-                        sendResetPassword: async (data) => {
+                        sendResetPassword: (data) => {
                             console.log(`[AUTH] Password reset link for ${data.user.email}: ${data.url}`);
-                            emailService.resetPassword({
-                                email: data.user.email,
-                                url: data.url,
-                            }).catch(err => console.error("Failed to send reset email:", err));
+                            void emailService
+                                .resetPassword({
+                                    email: data.user.email,
+                                    url: data.url,
+                                })
+                                .catch((err) => console.error("Failed to send reset email:", err));
+                            return Promise.resolve();
                         },
                     },
                     user: {
@@ -72,9 +78,10 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
                         // Production (HTTPS): cross-site cookies require sameSite=none + secure.
                         // Development (HTTP localhost): secure=true cookies are silently dropped by
                         // the browser, so we must use sameSite=lax + secure=false.
-                        defaultCookieAttributes: configService.get<string>("nodeEnv") === "production"
-                            ? { sameSite: "none" as const, secure: true }
-                            : { sameSite: "lax" as const, secure: false },
+                        defaultCookieAttributes:
+                            configService.get<string>("nodeEnv") === "production"
+                                ? { sameSite: "none" as const, secure: true }
+                                : { sameSite: "lax" as const, secure: false },
                     },
                 }),
             }),

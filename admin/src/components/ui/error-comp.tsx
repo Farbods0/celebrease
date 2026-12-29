@@ -3,6 +3,13 @@ import type { ErrorComponentProps } from "@tanstack/react-router";
 import { AlertCircle, RotateCw } from "lucide-react";
 
 export function ErrorComp(props: ErrorComponentProps) {
+    const errorMessage =
+        props.error instanceof Error
+            ? props.error.message
+            : typeof props.error === "object" && props.error !== null && "message" in props.error
+              ? String((props.error as { message?: unknown }).message ?? "")
+              : "";
+
     return (
         <div className="flex-1 flex items-center justify-center p-8">
             <div className="flex flex-col items-center gap-5 max-w-sm text-center">
@@ -15,9 +22,9 @@ export function ErrorComp(props: ErrorComponentProps) {
                         An unexpected error occurred while loading this page. This is usually temporary, please try again.
                     </p>
                 </div>
-                {props.error?.message && (
+                {errorMessage && (
                     <div className="w-full rounded-lg bg-muted px-4 py-3 text-left">
-                        <p className="text-xs font-mono text-muted-foreground break-all">{props.error.message}</p>
+                        <p className="text-xs font-mono text-muted-foreground break-all">{errorMessage}</p>
                     </div>
                 )}
                 <Button variant="outline" onClick={props.reset} className="gap-2">

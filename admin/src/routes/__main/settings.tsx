@@ -531,6 +531,7 @@ const DEFAULT_SETTINGS: ApiSiteSettings = {
     companyName: "CeleBrease",
     supportEmail: "",
     supportPhone: "",
+    sellerApplicationNotifyEmail: "",
     websiteUrl: "",
     instagram: "",
     facebook: "",

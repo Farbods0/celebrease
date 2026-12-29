@@ -14,10 +14,7 @@ const PUBLIC_CACHE_TTL_MS = 60_000;
 
 @Injectable()
 export class MarketplaceService {
-    private readonly trackedCacheKeys = new Set<string>([
-        MARKETPLACE_CONFIG_CACHE_KEY,
-        MARKETPLACE_KITS_CACHE_KEY,
-    ]);
+    private readonly trackedCacheKeys = new Set<string>([MARKETPLACE_CONFIG_CACHE_KEY, MARKETPLACE_KITS_CACHE_KEY]);
 
     constructor(
         private readonly prisma: PrismaService,

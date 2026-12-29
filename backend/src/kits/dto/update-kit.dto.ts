@@ -1,6 +1,18 @@
 import { KitStatus, KitTier } from "@/generated/prisma/enums";
 import { Type } from "class-transformer";
-import { IsArray, IsBoolean, IsDateString, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from "class-validator";
+import {
+    IsArray,
+    IsBoolean,
+    IsDateString,
+    IsEnum,
+    IsNotEmpty,
+    IsNumber,
+    IsOptional,
+    IsString,
+    MaxLength,
+    Min,
+    MinLength,
+} from "class-validator";
 
 export class UpdateKitDto {
     @IsOptional()

@@ -15,7 +15,7 @@ const planInclude = {
 
 @Injectable()
 export class PlansService {
-    private cachedPlansList: { data: any; timestamp: number } | null = null;
+    private cachedPlansList: { data: { items: unknown[] }; timestamp: number } | null = null;
     private CACHE_TTL_MS = 1000 * 60 * 30; // 30 minutes in-memory cache
 
     constructor(
@@ -29,7 +29,7 @@ export class PlansService {
 
     async list() {
         const now = Date.now();
-        if (this.cachedPlansList && (now - this.cachedPlansList.timestamp < this.CACHE_TTL_MS)) {
+        if (this.cachedPlansList && now - this.cachedPlansList.timestamp < this.CACHE_TTL_MS) {
             return this.cachedPlansList.data;
         }
 

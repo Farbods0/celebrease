@@ -8,7 +8,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     constructor() {
         const pool = new Pool({ connectionString: process.env.DATABASE_URL });
         const adapter = new PrismaPg(pool);
-        super({ adapter } as any);
+        super({ adapter });
     }
 
     async onModuleInit() {

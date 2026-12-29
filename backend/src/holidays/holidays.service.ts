@@ -105,10 +105,7 @@ const HOLIDAY_CACHE_TTL_MS = 60_000;
 
 @Injectable()
 export class HolidaysService {
-    private readonly trackedCacheKeys = new Set<string>([
-        HOLIDAYS_LIST_CACHE_KEY,
-        HOLIDAYS_LIST_ADDON_CACHE_KEY,
-    ]);
+    private readonly trackedCacheKeys = new Set<string>([HOLIDAYS_LIST_CACHE_KEY, HOLIDAYS_LIST_ADDON_CACHE_KEY]);
 
     constructor(
         private readonly prisma: PrismaService,

@@ -9,14 +9,30 @@ import {
     getHolidays,
     ApiHolidayDetail,
     HolidayCategory,
+    MarketplaceKit,
 } from "@/lib/api";
+import { apiPrefix, apiURL } from "@/lib/api/base";
 import { slugify } from "@/lib/utils";
 import Link from "next/link";
 import Image from "next/image";
 import { HolidayDetails } from "./holiday-details";
 import { Button } from "@/components/ui/button";
 
-export const revalidate = 0;
+export const revalidate = 30;
+
+async function fetchMarketplaceKitsForHoliday(holidayId: string): Promise<MarketplaceKit[]> {
+    try {
+        const res = await fetch(apiURL(`${apiPrefix}/marketplace/kits`, { holidayId }), {
+            next: { revalidate: 30 },
+            signal: AbortSignal.timeout(3000),
+        });
+        if (!res.ok) return [];
+        const data = await res.json();
+        return Array.isArray(data) ? data : (data.items ?? []);
+    } catch {
+        return [];
+    }
+}
 
 const CATEGORY_LABEL: Record<HolidayCategory, string> = {
     TRADITIONAL: "Traditional",
@@ -57,14 +73,25 @@ export default async function CatalogDetailPage({ params }: { params: Promise<{ 
     const { slug } = await params;
     
     // Find holiday by slug
-    const { items } = await getHolidays();
+    let items: ApiHoliday[] = [];
+    try {
+        ({ items } = await getHolidays());
+    } catch (e) {
+        console.error("Failed to fetch holidays:", e);
+    }
     const matchedHoliday = items.find((h) => slugify(h.name) === slug);
     
     let data: { holiday: ApiHolidayDetail | null; kits: ApiHolidayKit[]; addOns: ApiHolidayAddOn[]; holidays: ApiHoliday[] } = { holiday: null, kits: [], addOns: [], holidays: [] };
+    let initialSellerKits: MarketplaceKit[] = [];
     
     if (matchedHoliday) {
         try {
-            data = await getHolidayById(matchedHoliday.id);
+            const [holidayData, sellerKits] = await Promise.all([
+                getHolidayById(matchedHoliday.id),
+                fetchMarketplaceKitsForHoliday(matchedHoliday.id),
+            ]);
+            data = holidayData;
+            initialSellerKits = sellerKits;
         } catch (e) {
             console.error("Failed to fetch holiday:", e);
         }
@@ -102,6 +129,7 @@ export default async function CatalogDetailPage({ params }: { params: Promise<{ 
                 holiday={data.holiday}
                 kits={data.kits}
                 addOns={data.addOns}
+                initialSellerKits={initialSellerKits}
             />
 
             {/* You Might Also Like */}

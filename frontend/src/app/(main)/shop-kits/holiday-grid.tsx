@@ -1,6 +1,7 @@
 "use client";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMarketplaceConfig } from "@/hooks/use-marketplace-config";
 import { baseURL, getHolidays, type ApiHoliday, type HolidayCategory } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { useLovesStore } from "@/lib/loves-store";
@@ -25,13 +26,23 @@ const CATEGORY_CLS: Record<HolidayCategory, string> = {
     EVENT_BASED: "event",
 };
 
-function HolidayGridContent({ initialData }: { initialData?: any }) {
+function HolidayGridContent({
+    initialData,
+    sellerCountsByHoliday = {},
+}: {
+    initialData?: any;
+    sellerCountsByHoliday?: Record<string, number>;
+}) {
     const searchParams = useSearchParams();
-    
+    const { enabled: marketplaceEnabled } = useMarketplaceConfig();
+
     // Use local state for instant UI updates, initialize from URL
     const [category, setCategory] = useState(searchParams.get("category") || "");
     const [searchQuery, setSearchQuery] = useState(searchParams.get("search")?.trim().toLowerCase() || "");
     const [sort, setSort] = useState<SortValue>((searchParams.get("sort") as SortValue) || "popular");
+    const [onlyWithSellers, setOnlyWithSellers] = useState(false);
+
+    const hasAnySellerKits = marketplaceEnabled && Object.keys(sellerCountsByHoliday).length > 0;
 
     const { data, isLoading, isError } = useQuery({
         queryKey: ["holidays"],
@@ -46,6 +57,7 @@ function HolidayGridContent({ initialData }: { initialData?: any }) {
         let list = allHolidays.filter((h) => {
             if (category !== "" && h.category !== category) return false;
             if (searchQuery && !h.name.toLowerCase().includes(searchQuery)) return false;
+            if (onlyWithSellers && !(sellerCountsByHoliday[h.id] > 0)) return false;
             return true;
         });
 
@@ -66,7 +78,7 @@ function HolidayGridContent({ initialData }: { initialData?: any }) {
         }
 
         return list;
-    }, [allHolidays, category, searchQuery, sort]);
+    }, [allHolidays, category, searchQuery, sort, onlyWithSellers, sellerCountsByHoliday]);
 
     // Pass the local state and setters to CatalogFilter
     return (
@@ -87,6 +99,59 @@ function HolidayGridContent({ initialData }: { initialData?: any }) {
                 aria-label="Holiday catalog"
             >
                 <div style={{ maxWidth: "var(--cb-max)", margin: "0 auto" }}>
+                    {hasAnySellerKits && (
+                        <div
+                            style={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 12,
+                                marginBottom: 24,
+                            }}
+                        >
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }} role="group" aria-label="Filter by kit source">
+                                <button
+                                    type="button"
+                                    onClick={() => setOnlyWithSellers(false)}
+                                    style={{
+                                        padding: "7px 14px",
+                                        borderRadius: "var(--cb-r-pill)",
+                                        border: !onlyWithSellers ? "1px solid var(--cb-purple)" : "1px solid var(--cb-line)",
+                                        background: !onlyWithSellers ? "var(--cb-gradient-soft)" : "#fff",
+                                        color: !onlyWithSellers ? "var(--cb-purple)" : "var(--cb-ink-muted)",
+                                        fontWeight: 600,
+                                        fontSize: 13,
+                                        cursor: "pointer",
+                                    }}
+                                >
+                                    All Holidays
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setOnlyWithSellers(true)}
+                                    style={{
+                                        padding: "7px 14px",
+                                        borderRadius: "var(--cb-r-pill)",
+                                        border: onlyWithSellers ? "1px solid var(--cb-purple)" : "1px solid var(--cb-line)",
+                                        background: onlyWithSellers ? "var(--cb-gradient-soft)" : "#fff",
+                                        color: onlyWithSellers ? "var(--cb-purple)" : "var(--cb-ink-muted)",
+                                        fontWeight: 600,
+                                        fontSize: 13,
+                                        cursor: "pointer",
+                                    }}
+                                >
+                                    ✦ Includes Local Seller Kits
+                                </button>
+                            </div>
+                            <Link
+                                href="/marketplace"
+                                style={{ fontSize: 13, fontWeight: 600, color: "var(--cb-purple)", textDecoration: "none" }}
+                            >
+                                Browse all local seller kits →
+                            </Link>
+                        </div>
+                    )}
                     {isLoading ? (
                         <div
                             style={{
@@ -134,7 +199,12 @@ function HolidayGridContent({ initialData }: { initialData?: any }) {
                             }}
                         >
                             {filtered.map((holiday, i) => (
-                                <CatalogCard key={holiday.id} holiday={holiday} index={i} />
+                                <CatalogCard
+                                    key={holiday.id}
+                                    holiday={holiday}
+                                    index={i}
+                                    sellerCount={marketplaceEnabled ? sellerCountsByHoliday[holiday.id] ?? 0 : 0}
+                                />
                             ))}
                         </div>
                     )}
@@ -164,10 +234,16 @@ function HolidayGridContent({ initialData }: { initialData?: any }) {
     );
 }
 
-export function HolidayGrid({ initialData }: { initialData?: any }) {
+export function HolidayGrid({
+    initialData,
+    sellerCountsByHoliday,
+}: {
+    initialData?: any;
+    sellerCountsByHoliday?: Record<string, number>;
+}) {
     return (
         <Suspense fallback={<div>Loading...</div>}>
-            <HolidayGridContent initialData={initialData} />
+            <HolidayGridContent initialData={initialData} sellerCountsByHoliday={sellerCountsByHoliday} />
         </Suspense>
     );
 }
@@ -181,7 +257,15 @@ function lowestPrice(kits: ApiHoliday["kits"]): number | null {
     }, null);
 }
 
-function CatalogCard({ holiday, index }: { holiday: ApiHoliday; index?: number }) {
+function CatalogCard({
+    holiday,
+    index,
+    sellerCount = 0,
+}: {
+    holiday: ApiHoliday;
+    index?: number;
+    sellerCount?: number;
+}) {
     const { data: session } = auth.useSession();
     const router = useRouter();
     const loved = useLovesStore((s) => s.loved.has(holiday.id));
@@ -223,8 +307,22 @@ function CatalogCard({ holiday, index }: { holiday: ApiHoliday; index?: number }
             </button>
             <div className="meta">
                 <div className="name">{holiday.name}</div>
-                <div className="price">
-                    {price !== null ? `From $${price.toFixed(0)} · 30 day rental` : "Coming soon"}
+                <div className="price" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <span>{price !== null ? `From $${price.toFixed(0)} · 30 day rental` : "Coming soon"}</span>
+                    {sellerCount > 0 && (
+                        <span
+                            style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                background: "rgba(255,255,255,0.92)",
+                                color: "#6D28D9",
+                                padding: "2px 8px",
+                                borderRadius: 999,
+                            }}
+                        >
+                            +{sellerCount} local {sellerCount === 1 ? "kit" : "kits"}
+                        </span>
+                    )}
                 </div>
             </div>
         </Link>

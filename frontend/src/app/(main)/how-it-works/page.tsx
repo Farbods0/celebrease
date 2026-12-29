@@ -53,8 +53,13 @@ const HIW_FAQS = [
 ];
 
 export default async function HowItWorksPage() {
-    const data = await getHolidays();
-    let holidays: ApiHoliday[] = data.items ?? [];
+    let holidays: ApiHoliday[] = [];
+    try {
+        const data = await getHolidays();
+        holidays = data.items ?? [];
+    } catch {
+        holidays = [];
+    }
     const img1 = { image: "/uploads/holidays/weddings.jpg" };
     const img2 = { image: "/uploads/holidays/holi.jpg" };
     const img3 = { image: "/uploads/holidays/cinco-de-mayo.jpg" };

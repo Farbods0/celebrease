@@ -76,7 +76,7 @@ export function CatalogFilter({ category, setCategory, search, setSearchQuery, s
             >
                 {/* Category pills */}
                 <div
-                    style={{ display: "flex", gap: "8px", flexWrap: "wrap", flex: 1 }}
+                    className="flex gap-2 overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible w-full sm:w-auto sm:flex-1"
                     role="group"
                     aria-label="Filter by category"
                 >
@@ -98,6 +98,8 @@ export function CatalogFilter({ category, setCategory, search, setSearchQuery, s
                                     fontWeight: isActive ? 600 : 500,
                                     cursor: "pointer",
                                     lineHeight: 1,
+                                    whiteSpace: "nowrap",
+                                    flexShrink: 0,
                                     boxShadow: isActive ? "0 4px 12px rgba(155,47,201,0.25)" : "none",
                                     transition: "all .2s",
                                     fontFamily: "inherit",

@@ -1,5 +1,6 @@
 import { apiPrefix, apiURL, readError } from "./base";
 import { HolidayCategory, KitTier } from "@/lib/api/holiday";
+import { FulfillmentMethod } from "@/lib/api/marketplace";
 
 export type Duration = "THIRTY_DAY" | "SIXTY_DAY";
 
@@ -25,10 +26,26 @@ export type ApiCart = {
     kitDeposit: string;
     addOnsFee: string;
     addOnDeposit: string;
+    buyerFee?: string | number | null;
+    shippingFee?: string | number | null;
+    fulfillmentMethod?: FulfillmentMethod | null;
     total: string;
     createdAt: string;
     updatedAt: string;
-    kit: { id: string; sku: string; tier: KitTier };
+    kit: {
+        id: string;
+        sku: string;
+        tier: KitTier;
+        sellerId?: string | null;
+        title?: string | null;
+        images?: string[];
+        seller?: {
+            id?: string;
+            displayName: string;
+            slug: string;
+            city: string;
+        } | null;
+    };
     holiday: { id: string; name: string; image: string; category: HolidayCategory };
     items: ApiCartItem[];
     addOns: ApiCartAddOn[];
@@ -41,6 +58,7 @@ export type AddToCartPayload = {
     startDate: string;
     endDate: string;
     addOns?: { addOnId: string; qty?: number }[];
+    fulfillmentMethod?: FulfillmentMethod;
 };
 
 

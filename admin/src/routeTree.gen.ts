@@ -28,6 +28,10 @@ import { Route as _mainReviewsRouteImport } from './routes/__main/reviews'
 import { Route as _mainSettingsRouteImport } from './routes/__main/settings'
 import { Route as _mainSubscriptionsRouteImport } from './routes/__main/subscriptions'
 import { Route as _mainUsersRouteImport } from './routes/__main/users'
+import { Route as _mainMarketplaceListingsRouteImport } from './routes/__main/marketplace/listings'
+import { Route as _mainMarketplacePayoutsRouteImport } from './routes/__main/marketplace/payouts'
+import { Route as _mainMarketplaceSellersRouteImport } from './routes/__main/marketplace/sellers'
+import { Route as _mainMarketplaceSettingsRouteImport } from './routes/__main/marketplace/settings'
 
 const _authRouteRoute = _authRouteRouteImport.update({
   id: '/__auth',
@@ -122,6 +126,28 @@ const _mainUsersRoute = _mainUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => _mainRouteRoute,
 } as any)
+const _mainMarketplaceListingsRoute =
+  _mainMarketplaceListingsRouteImport.update({
+    id: '/marketplace/listings',
+    path: '/marketplace/listings',
+    getParentRoute: () => _mainRouteRoute,
+  } as any)
+const _mainMarketplacePayoutsRoute = _mainMarketplacePayoutsRouteImport.update({
+  id: '/marketplace/payouts',
+  path: '/marketplace/payouts',
+  getParentRoute: () => _mainRouteRoute,
+} as any)
+const _mainMarketplaceSellersRoute = _mainMarketplaceSellersRouteImport.update({
+  id: '/marketplace/sellers',
+  path: '/marketplace/sellers',
+  getParentRoute: () => _mainRouteRoute,
+} as any)
+const _mainMarketplaceSettingsRoute =
+  _mainMarketplaceSettingsRouteImport.update({
+    id: '/marketplace/settings',
+    path: '/marketplace/settings',
+    getParentRoute: () => _mainRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof _mainIndexRoute
@@ -141,6 +167,10 @@ export interface FileRoutesByFullPath {
   '/settings': typeof _mainSettingsRoute
   '/subscriptions': typeof _mainSubscriptionsRoute
   '/users': typeof _mainUsersRoute
+  '/marketplace/listings': typeof _mainMarketplaceListingsRoute
+  '/marketplace/payouts': typeof _mainMarketplacePayoutsRoute
+  '/marketplace/sellers': typeof _mainMarketplaceSellersRoute
+  '/marketplace/settings': typeof _mainMarketplaceSettingsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof _mainIndexRoute
@@ -160,6 +190,10 @@ export interface FileRoutesByTo {
   '/settings': typeof _mainSettingsRoute
   '/subscriptions': typeof _mainSubscriptionsRoute
   '/users': typeof _mainUsersRoute
+  '/marketplace/listings': typeof _mainMarketplaceListingsRoute
+  '/marketplace/payouts': typeof _mainMarketplacePayoutsRoute
+  '/marketplace/sellers': typeof _mainMarketplaceSellersRoute
+  '/marketplace/settings': typeof _mainMarketplaceSettingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -182,6 +216,10 @@ export interface FileRoutesById {
   '/__main/subscriptions': typeof _mainSubscriptionsRoute
   '/__main/users': typeof _mainUsersRoute
   '/__main/': typeof _mainIndexRoute
+  '/__main/marketplace/listings': typeof _mainMarketplaceListingsRoute
+  '/__main/marketplace/payouts': typeof _mainMarketplacePayoutsRoute
+  '/__main/marketplace/sellers': typeof _mainMarketplaceSellersRoute
+  '/__main/marketplace/settings': typeof _mainMarketplaceSettingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -203,6 +241,10 @@ export interface FileRouteTypes {
     | '/settings'
     | '/subscriptions'
     | '/users'
+    | '/marketplace/listings'
+    | '/marketplace/payouts'
+    | '/marketplace/sellers'
+    | '/marketplace/settings'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -222,6 +264,10 @@ export interface FileRouteTypes {
     | '/settings'
     | '/subscriptions'
     | '/users'
+    | '/marketplace/listings'
+    | '/marketplace/payouts'
+    | '/marketplace/sellers'
+    | '/marketplace/settings'
   id:
     | '__root__'
     | '/__auth'
@@ -243,6 +289,10 @@ export interface FileRouteTypes {
     | '/__main/subscriptions'
     | '/__main/users'
     | '/__main/'
+    | '/__main/marketplace/listings'
+    | '/__main/marketplace/payouts'
+    | '/__main/marketplace/sellers'
+    | '/__main/marketplace/settings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -385,6 +435,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof _mainUsersRouteImport
       parentRoute: typeof _mainRouteRoute
     }
+    '/__main/marketplace/listings': {
+      id: '/__main/marketplace/listings'
+      path: '/marketplace/listings'
+      fullPath: '/marketplace/listings'
+      preLoaderRoute: typeof _mainMarketplaceListingsRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
+    '/__main/marketplace/payouts': {
+      id: '/__main/marketplace/payouts'
+      path: '/marketplace/payouts'
+      fullPath: '/marketplace/payouts'
+      preLoaderRoute: typeof _mainMarketplacePayoutsRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
+    '/__main/marketplace/sellers': {
+      id: '/__main/marketplace/sellers'
+      path: '/marketplace/sellers'
+      fullPath: '/marketplace/sellers'
+      preLoaderRoute: typeof _mainMarketplaceSellersRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
+    '/__main/marketplace/settings': {
+      id: '/__main/marketplace/settings'
+      path: '/marketplace/settings'
+      fullPath: '/marketplace/settings'
+      preLoaderRoute: typeof _mainMarketplaceSettingsRouteImport
+      parentRoute: typeof _mainRouteRoute
+    }
   }
 }
 
@@ -420,6 +498,10 @@ interface _mainRouteRouteChildren {
   _mainSubscriptionsRoute: typeof _mainSubscriptionsRoute
   _mainUsersRoute: typeof _mainUsersRoute
   _mainIndexRoute: typeof _mainIndexRoute
+  _mainMarketplaceListingsRoute: typeof _mainMarketplaceListingsRoute
+  _mainMarketplacePayoutsRoute: typeof _mainMarketplacePayoutsRoute
+  _mainMarketplaceSellersRoute: typeof _mainMarketplaceSellersRoute
+  _mainMarketplaceSettingsRoute: typeof _mainMarketplaceSettingsRoute
 }
 
 const _mainRouteRouteChildren: _mainRouteRouteChildren = {
@@ -436,6 +518,10 @@ const _mainRouteRouteChildren: _mainRouteRouteChildren = {
   _mainSubscriptionsRoute: _mainSubscriptionsRoute,
   _mainUsersRoute: _mainUsersRoute,
   _mainIndexRoute: _mainIndexRoute,
+  _mainMarketplaceListingsRoute: _mainMarketplaceListingsRoute,
+  _mainMarketplacePayoutsRoute: _mainMarketplacePayoutsRoute,
+  _mainMarketplaceSellersRoute: _mainMarketplaceSellersRoute,
+  _mainMarketplaceSettingsRoute: _mainMarketplaceSettingsRoute,
 }
 
 const _mainRouteRouteWithChildren = _mainRouteRoute._addFileChildren(

@@ -4,7 +4,7 @@ import { useAppForm } from "@/components/form/form-context";
 import { auth } from "@/lib/auth";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { ArrowRight } from "lucide-react";
@@ -18,6 +18,15 @@ const signinSchema = z.object({
 export function SigninForm() {
     const router = useRouter();
     const [showPassword, setShowPassword] = useState(false);
+    const [redirectTo, setRedirectTo] = useState<string | null>(null);
+
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const r = params.get("redirect");
+        if (r && r.startsWith("/") && !r.startsWith("//")) {
+            setRedirectTo(r);
+        }
+    }, []);
 
     const form = useAppForm({
         defaultValues: { email: "", password: "", remember: false },
@@ -33,19 +42,21 @@ export function SigninForm() {
                     onSuccess: async ({ data }) => {
                         if (!data.user.emailVerified) {
                             const params = new URLSearchParams({ user: data.user.email, type: "signup" });
+                            if (redirectTo) params.set("redirect", redirectTo);
                             router.push(`/verification?${params.toString()}`);
                         } else if (data.user.role === "admin") {
                             await auth.signOut();
                             toast.error("Admins must use the admin portal.");
                             router.push("/signin");
                         } else {
-                            window.location.href = "/account";
+                            window.location.href = redirectTo ?? "/account";
                         }
                     },
                     onError: (ctx) => {
                         if (ctx.error.status === 403 && ctx.error.message?.toLowerCase().includes("verify")) {
                             toast.error("Please verify your email first.");
                             const params = new URLSearchParams({ user: value.email, type: "signup" });
+                            if (redirectTo) params.set("redirect", redirectTo);
                             router.push(`/verification?${params.toString()}`);
                         } else {
                             toast.error(ctx.error.message || "Failed to sign in");
@@ -360,7 +371,7 @@ export function SigninForm() {
                         try {
                             await auth.signIn.social({
                                 provider: "google",
-                                callbackURL: `${window.location.origin}/account`,
+                                callbackURL: `${window.location.origin}${redirectTo ?? "/account"}`,
                             });
                         } catch (err: any) {
                             toast.error(err?.message || "Could not initiate Google sign in");
@@ -379,7 +390,7 @@ export function SigninForm() {
                 {/* Sign-up link */}
                 <p className="cb-signup-row">
                     Don&apos;t have an account?{" "}
-                    <Link href="/signup">Create one free</Link>
+                    <Link href={redirectTo ? `/signup?redirect=${encodeURIComponent(redirectTo)}` : "/signup"}>Create one free</Link>
                 </p>
 
                 {/* Legal */}

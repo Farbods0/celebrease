@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import StripeLib from "stripe";
 
@@ -12,12 +12,17 @@ export type StripePaymentMethod = Awaited<ReturnType<StripeClient["paymentMethod
 export class StripeService {
     readonly client: StripeClient;
     private readonly webhookSecret: string;
+    private readonly logger = new Logger(StripeService.name);
+    readonly isConfigured: boolean;
 
     constructor(private readonly config: ConfigService) {
         const isProd = this.config.get<string>("nodeEnv") === "production";
-        const secretKey = isProd
-            ? this.config.getOrThrow<string>("stripe.secretKey")
-            : this.config.get<string>("stripe.secretKey") || "sk_test_placeholder";
+        const rawKey = this.config.get<string>("stripe.secretKey") ?? "";
+        this.isConfigured = Boolean(rawKey && rawKey !== "sk_test_placeholder");
+        if (!this.isConfigured) {
+            this.logger.warn("STRIPE_SECRET_KEY is not configured; Stripe Connect & payouts will be skipped.");
+        }
+        const secretKey = isProd ? this.config.getOrThrow<string>("stripe.secretKey") : rawKey || "sk_test_placeholder";
         this.client = new StripeLib(secretKey);
         this.webhookSecret = isProd
             ? this.config.getOrThrow<string>("stripe.webhookSecret")
@@ -152,5 +157,42 @@ export class StripeService {
         });
         await this.client.prices.update(priceId, { active: false });
         return newPrice;
+    }
+
+    // ─── Stripe Connect (Marketplace) ───────────────────────────────────
+    async createExpressAccount(args: { email: string; sellerId: string; type: "INDIVIDUAL" | "BUSINESS" }) {
+        return this.client.accounts.create({
+            type: "express",
+            country: "US",
+            email: args.email,
+            business_type: args.type === "BUSINESS" ? "company" : "individual",
+            capabilities: {
+                transfers: { requested: true },
+            },
+            metadata: { sellerId: args.sellerId },
+        });
+    }
+
+    async createAccountLink(args: { accountId: string; returnUrl: string; refreshUrl: string }) {
+        return this.client.accountLinks.create({
+            account: args.accountId,
+            return_url: args.returnUrl,
+            refresh_url: args.refreshUrl,
+            type: "account_onboarding",
+        });
+    }
+
+    async retrieveAccount(accountId: string) {
+        return this.client.accounts.retrieve(accountId);
+    }
+
+    async createTransfer(args: { amountCents: number; destinationAccountId: string; orderId: string; orderNumber: string }) {
+        return this.client.transfers.create({
+            amount: args.amountCents,
+            currency: "usd",
+            destination: args.destinationAccountId,
+            transfer_group: args.orderNumber,
+            metadata: { orderId: args.orderId, orderNumber: args.orderNumber },
+        });
     }
 }

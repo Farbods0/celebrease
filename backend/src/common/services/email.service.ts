@@ -485,4 +485,46 @@ export class EmailService {
             `,
         });
     }
+
+    async sendSellerApplicationNotification({
+        to,
+        seller,
+        adminUrl,
+    }: {
+        to: string[];
+        seller: {
+            displayName: string;
+            type: string;
+            city: string;
+            state: string;
+            postalCode: string;
+            phone: string;
+            applicantEmail: string;
+        };
+        adminUrl: string;
+    }) {
+        if (!to.length) return;
+        const fromEmail = this.config.get<string>("mail.user") || "onboarding@resend.dev";
+        return await this.transporter.sendMail({
+            from: `CeleBrease <${fromEmail}>`,
+            to,
+            subject: `New Seller Application: ${seller.displayName} (${seller.city}, ${seller.state})`,
+            html: `
+                <div style="font-family: Inter, Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1A0B2E;">
+                    <h2 style="margin: 0 0 12px;">New Marketplace Seller Application</h2>
+                    <p style="margin: 0 0 16px; color: #4A3B5C;">A new seller applied to join CeleBrease Marketplace and is waiting for review:</p>
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px;">
+                        <tr><td style="padding: 6px 0; color: #6B5B7B;">Shop / Display Name</td><td style="padding: 6px 0; font-weight: 600;">${seller.displayName}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #6B5B7B;">Seller Type</td><td style="padding: 6px 0;">${seller.type}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #6B5B7B;">Location</td><td style="padding: 6px 0;">${seller.city}, ${seller.state} ${seller.postalCode}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #6B5B7B;">Applicant Email</td><td style="padding: 6px 0;">${seller.applicantEmail}</td></tr>
+                        <tr><td style="padding: 6px 0; color: #6B5B7B;">Phone</td><td style="padding: 6px 0;">${seller.phone}</td></tr>
+                    </table>
+                    <a href="${adminUrl}/marketplace/sellers" style="display: inline-block; background: #9B2FC9; color: #ffffff; text-decoration: none; padding: 10px 20px; border-radius: 999px; font-weight: 600; font-size: 14px;">
+                        Review Application in Admin →
+                    </a>
+                </div>
+            `,
+        });
+    }
 }

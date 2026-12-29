@@ -2,7 +2,7 @@ import { CreateHolidayDto } from "@/holidays/dto/create-holiday.dto";
 import { AddHolidayAddOnDto } from "@/holidays/dto/holiday-addon.dto";
 import { UpdateHolidayDto } from "@/holidays/dto/update-holiday.dto";
 import { HolidaysService } from "@/holidays/holidays.service";
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Header, Param, Patch, Post, Query } from "@nestjs/common";
 import { AllowAnonymous, Roles, Session, type UserSession } from "@thallesp/nestjs-better-auth";
 
 @Controller("holidays")
@@ -11,6 +11,7 @@ export class HolidaysController {
 
     @Get()
     @AllowAnonymous()
+    @Header("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60")
     list(@Query() query: Record<string, string | undefined>) {
         return this.holidaysService.list(query);
     }
@@ -23,6 +24,7 @@ export class HolidaysController {
 
     @Get("loves")
     @AllowAnonymous()
+    @Header("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60")
     listByLoves() {
         return this.holidaysService.listByLoves();
     }
@@ -39,6 +41,7 @@ export class HolidaysController {
 
     @Get(":id")
     @AllowAnonymous()
+    @Header("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60")
     get(@Param("id") id: string) {
         return this.holidaysService.getById(id);
     }

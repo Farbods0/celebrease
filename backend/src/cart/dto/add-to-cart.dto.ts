@@ -1,4 +1,4 @@
-import { Duration } from "@/generated/prisma/enums";
+import { Duration, FulfillmentMethod } from "@/generated/prisma/enums";
 import { Type } from "class-transformer";
 import { ArrayMinSize, IsArray, IsDateString, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Min, ValidateNested } from "class-validator";
 
@@ -37,4 +37,8 @@ export class AddToCartDto {
     @Type(() => CartAddOnDto)
     @ArrayMinSize(0)
     addOns?: CartAddOnDto[];
+
+    @IsEnum(FulfillmentMethod)
+    @IsOptional()
+    fulfillmentMethod?: FulfillmentMethod;
 }

@@ -29,6 +29,7 @@ export class KitsService {
         const items = await this.prisma.kit.findMany({
             where: {
                 ...(holidayId ? { holidayId } : {}),
+                sellerId: null,
                 status: { in: ["ACTIVE", "LOW_STOCK"] },
             },
             include: kitInclude,
@@ -39,7 +40,10 @@ export class KitsService {
 
     async listAll(holidayId?: string) {
         const items = await this.prisma.kit.findMany({
-            where: holidayId ? { holidayId } : undefined,
+            where: {
+                ...(holidayId ? { holidayId } : {}),
+                sellerId: null,
+            },
             include: kitInclude,
             orderBy: [{ holidayId: "asc" }, { tier: "asc" }],
         });
@@ -57,7 +61,7 @@ export class KitsService {
         if (!holiday) throw new NotFoundException("Holiday not found");
 
         const tierExists = await this.prisma.kit.findFirst({
-            where: { holidayId: dto.holidayId, tier: dto.tier },
+            where: { holidayId: dto.holidayId, tier: dto.tier, sellerId: null },
             select: { id: true },
         });
         if (tierExists) {
@@ -100,7 +104,7 @@ export class KitsService {
         const nextTier = dto.tier ?? kit.tier;
         if (nextHolidayId !== kit.holidayId || nextTier !== kit.tier) {
             const conflict = await this.prisma.kit.findFirst({
-                where: { holidayId: nextHolidayId, tier: nextTier, id: { not: id } },
+                where: { holidayId: nextHolidayId, tier: nextTier, sellerId: null, id: { not: id } },
                 select: { id: true },
             });
             if (conflict) {

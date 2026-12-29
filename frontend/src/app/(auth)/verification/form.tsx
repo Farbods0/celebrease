@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-export function VerificationForm({ user, type }: { user: string; type: "signup" | "reset" }) {
+export function VerificationForm({ user, type, redirectTo }: { user: string; type: "signup" | "reset"; redirectTo?: string }) {
     const [loading, startTransition] = useTransition();
     const [resendDisabled, setResendDisabled] = useState(false);
     const [countdown, setCountdown] = useState(0);
@@ -30,7 +30,7 @@ export function VerificationForm({ user, type }: { user: string; type: "signup" 
                 } else {
                     await auth.sendVerificationEmail({
                         email: user,
-                        callbackURL: `${process.env.NEXT_PUBLIC_APP_CLIENT}/account`,
+                        callbackURL: `${process.env.NEXT_PUBLIC_APP_CLIENT}${redirectTo ?? "/account"}`,
                     });
                 }
                 toast.success("Verification email sent successfully!");
@@ -174,7 +174,7 @@ export function VerificationForm({ user, type }: { user: string; type: "signup" 
                 )}
             </p>
 
-            <Link href="/signin" className="cb-verify-btn-outline">
+            <Link href={redirectTo ? `/signin?redirect=${encodeURIComponent(redirectTo)}` : "/signin"} className="cb-verify-btn-outline">
                 Back to Sign In
             </Link>
         </>

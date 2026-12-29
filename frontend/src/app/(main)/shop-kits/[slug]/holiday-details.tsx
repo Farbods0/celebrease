@@ -1,5 +1,7 @@
 "use client";
 
+import { LocalSellersSection } from "@/components/marketplace/local-sellers-section";
+import { useMarketplaceConfig } from "@/hooks/use-marketplace-config";
 import {
     addToCart,
     ApiHolidayAddOn,
@@ -11,6 +13,7 @@ import {
     getMySubscription,
     HolidayCategory,
     KitTier,
+    MarketplaceKit,
 } from "@/lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { auth } from "@/lib/auth";
@@ -67,13 +70,14 @@ type HolidayDetailsProps = {
     holiday: ApiHolidayDetail;
     kits: ApiHolidayKit[];
     addOns: ApiHolidayAddOn[];
+    initialSellerKits?: MarketplaceKit[];
 };
 
 /* ============================================================================ */
 /* HolidayDetails, main client component                                        */
 /* ============================================================================ */
 
-export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsProps) {
+export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }: HolidayDetailsProps) {
     // sort kits in STARTER → PREMIUM → ULTIMATE order
     const sortedKits = [...kits].sort(
         (a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier),
@@ -88,8 +92,11 @@ export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsPro
     const [startDate, setStartDate] = useState<string>(todayIso());
     const [activeThumb, setActiveThumb] = useState(0);
     const [submitting, setSubmitting] = useState(false);
+    const [sourceFilter, setSourceFilter] = useState<"ALL" | "ORIGINAL" | "SELLERS">("ALL");
 
     const { data: session } = auth.useSession();
+    const { enabled: marketplaceEnabled } = useMarketplaceConfig();
+    const hasSellerKits = marketplaceEnabled && (initialSellerKits?.length ?? 0) > 0;
     const router = useRouter();
     const loved = useLovesStore((s) => s.loved.has(holiday.id));
     const toggleLove = useLovesStore((s) => s.toggle);
@@ -239,7 +246,52 @@ export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsPro
                 <span aria-current="page">{holiday.name}</span>
             </nav>
 
+            {/* SOURCE FILTER: CeleBrease Original vs Local Sellers */}
+            {hasSellerKits && (
+                <div
+                    style={{
+                        maxWidth: "var(--cb-max)",
+                        margin: "0 auto",
+                        padding: "16px 24px 0",
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: 8,
+                    }}
+                    role="group"
+                    aria-label="Filter kits by source"
+                >
+                    {[
+                        { key: "ALL" as const, label: `All ${holiday.name} Kits` },
+                        { key: "ORIGINAL" as const, label: "✦ CeleBrease Original" },
+                        { key: "SELLERS" as const, label: `Local Sellers (${initialSellerKits?.length ?? 0})` },
+                    ].map((opt) => {
+                        const active = sourceFilter === opt.key;
+                        return (
+                            <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => setSourceFilter(opt.key)}
+                                style={{
+                                    padding: "7px 14px",
+                                    borderRadius: "var(--cb-r-pill)",
+                                    border: active ? "1px solid var(--cb-purple)" : "1px solid var(--cb-line)",
+                                    background: active ? "var(--cb-gradient-soft)" : "#fff",
+                                    color: active ? "var(--cb-purple)" : "var(--cb-ink-muted)",
+                                    fontWeight: 600,
+                                    fontSize: 13,
+                                    cursor: "pointer",
+                                }}
+                            >
+                                {opt.label}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+
             {/* TWO-COLUMN KIT DETAIL */}
+            {sourceFilter !== "SELLERS" && (
             <div className="cb-kit-page">
 
                 {/* ---- LEFT: Gallery ----------------------------------------- */}
@@ -306,16 +358,74 @@ export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsPro
                                 Designer curated {holiday.name} décor kit, styled pieces, delivered to your door, picked up when the season ends. Decorate beautifully, store nothing.
                             </p>
                         )}
-                        <span className={`cb-cat-badge ${catCls}`} style={{ position: "static", display: "inline-block", marginBottom: 4 }}>
-                            {catLabel}
-                        </span>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
+                            <span className={`cb-cat-badge ${catCls}`} style={{ position: "static", display: "inline-block" }}>
+                                {catLabel}
+                            </span>
+                            {marketplaceEnabled && (
+                                <span
+                                    style={{
+                                        display: "inline-flex",
+                                        alignItems: "center",
+                                        gap: 4,
+                                        background: "var(--cb-gradient-soft)",
+                                        color: "var(--cb-purple)",
+                                        fontSize: 11.5,
+                                        fontWeight: 700,
+                                        letterSpacing: "0.06em",
+                                        textTransform: "uppercase",
+                                        padding: "4px 10px",
+                                        borderRadius: "var(--cb-r-pill)",
+                                    }}
+                                >
+                                    ✦ CeleBrease Original
+                                </span>
+                            )}
+                        </div>
+                        {hasSellerKits && (
+                            <button
+                                type="button"
+                                onClick={() => setSourceFilter("SELLERS")}
+                                style={{
+                                    width: "100%",
+                                    marginTop: 10,
+                                    padding: "10px 14px",
+                                    borderRadius: 14,
+                                    border: "1px solid var(--cb-line)",
+                                    background: "var(--cb-gradient-soft)",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    gap: 10,
+                                    cursor: "pointer",
+                                    textAlign: "left",
+                                }}
+                            >
+                                <span style={{ fontSize: 13, color: "var(--cb-ink)" }}>
+                                    Also available from{" "}
+                                    <strong>{initialSellerKits?.length} local {initialSellerKits?.length === 1 ? "seller" : "sellers"}</strong>{" "}
+                                    from{" "}
+                                    <strong>
+                                        ${Math.min(...(initialSellerKits ?? []).map((k) => Number(k.price30Day)))}
+                                    </strong>
+                                </span>
+                                <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--cb-purple)", whiteSpace: "nowrap" }}>
+                                    Compare →
+                                </span>
+                            </button>
+                        )}
                     </div>
 
                     {/* Tier Selector */}
                     {sortedKits.length > 0 && (
                         <div className="cb-tier-selector" role="group" aria-labelledby="tier-label">
                             <div className="cb-tier-selector-label" id="tier-label">Choose a tier</div>
-                            <div className="cb-tier-options">
+                            <div
+                                className="cb-tier-options"
+                                style={{
+                                    gridTemplateColumns: `repeat(${sortedKits.length}, minmax(0, 1fr))`,
+                                }}
+                            >
                                 {sortedKits.map((k) => {
                                     const isSelected = selectedKitId === k.id;
                                     const isPopular = k.tier === "PREMIUM";
@@ -480,9 +590,17 @@ export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsPro
 
                 </aside>
             </div>
+            )}
 
             {/* ---- BELOW-FOLD ------------------------------------------------ */}
             <div className="cb-kit-below">
+                {/* Local Sellers Section (surfaced right after fold, before details/add-ons) */}
+                {sourceFilter !== "ORIGINAL" && (
+                    <LocalSellersSection holidayId={holiday.id} holidayName={holiday.name} initialKits={initialSellerKits} />
+                )}
+
+                {sourceFilter !== "SELLERS" && (
+                <>
 
                 {/* What is Included */}
                 {pieces.length > 0 && (
@@ -512,7 +630,7 @@ export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsPro
                     <section className="cb-addons-section" aria-labelledby="addons-heading">
                         <div className="cb-sec-label">Elevate your kit</div>
                         <h2 id="addons-heading">Optional add-ons</h2>
-                        <div className="cb-addons-grid" role="group" aria-label="Optional add-ons">
+                        <div className={`cb-addons-grid${addOns.length === 1 ? " single" : ""}`} role="group" aria-label="Optional add-ons">
                             {addOns.map(({ addOn }) => {
                                 const checked = selectedAddons.has(addOn.id);
                                 const deposit = Number(addOn.deposit);
@@ -613,6 +731,8 @@ export function HolidayDetails({ holiday, kits, addOns = [] }: HolidayDetailsPro
                         )}
                     </DialogContent>
                 </Dialog>
+                </>
+                )}
 
                 {/* Subscription Upsell Band */}
                 <section aria-label="Subscription offer">

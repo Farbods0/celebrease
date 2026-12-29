@@ -1,11 +1,28 @@
 import { PrismaService } from "@/common/services/prisma.service";
 import { AddToCartDto } from "@/cart/dto/add-to-cart.dto";
-import { Duration } from "@/generated/prisma/enums";
+import { Duration, FulfillmentMethod } from "@/generated/prisma/enums";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@/generated/prisma/client";
 
 const cartInclude = {
-    kit: { select: { id: true, sku: true, tier: true } },
+    kit: {
+        select: {
+            id: true,
+            sku: true,
+            tier: true,
+            sellerId: true,
+            title: true,
+            images: true,
+            offersShipping: true,
+            offersPickup: true,
+            offersLocalDelivery: true,
+            shippingFee: true,
+            localDeliveryFee: true,
+            seller: {
+                select: { id: true, displayName: true, slug: true, city: true, state: true },
+            },
+        },
+    },
     holiday: { select: { id: true, name: true, image: true, category: true } },
     items: {
         select: {
@@ -48,7 +65,10 @@ export class CartService {
 
         const kit = await this.prisma.kit.findUnique({
             where: { id: dto.kitId },
-            include: { items: { select: { itemId: true, qty: true } } },
+            include: {
+                items: { select: { itemId: true, qty: true } },
+                seller: { select: { id: true, status: true, postalCode: true } },
+            },
         });
         if (!kit) throw new NotFoundException("Kit not found");
         if (kit.holidayId !== dto.holidayId) {
@@ -56,6 +76,81 @@ export class CartService {
         }
 
         const requestedAddOns = dto.addOns ?? [];
+
+        if (kit.sellerId) {
+            const settings = await this.prisma.siteSettings.upsert({
+                where: { id: "singleton" },
+                create: { id: "singleton" },
+                update: {},
+            });
+            if (!settings.marketplaceEnabled) {
+                throw new BadRequestException("Marketplace is not currently enabled");
+            }
+            if (
+                kit.moderationStatus !== "APPROVED" ||
+                kit.seller?.status !== "APPROVED" ||
+                (kit.status !== "ACTIVE" && kit.status !== "LOW_STOCK")
+            ) {
+                throw new BadRequestException("This seller kit is not available");
+            }
+            if (kit.sellerStock <= 0) {
+                throw new BadRequestException("This seller kit is out of stock");
+            }
+            if (requestedAddOns.length > 0) {
+                throw new BadRequestException("Add-ons are not available for seller kits");
+            }
+
+            const fulfillmentMethod = dto.fulfillmentMethod ?? FulfillmentMethod.SHIPPING;
+            const offered =
+                (fulfillmentMethod === FulfillmentMethod.SHIPPING && kit.offersShipping) ||
+                (fulfillmentMethod === FulfillmentMethod.PICKUP && kit.offersPickup) ||
+                (fulfillmentMethod === FulfillmentMethod.LOCAL_DELIVERY && kit.offersLocalDelivery);
+            if (!offered) {
+                throw new BadRequestException(`Fulfillment method ${fulfillmentMethod} is not offered for this kit`);
+            }
+
+            const rentalFee = new Prisma.Decimal(kit.price30Day);
+            const extendedFee =
+                dto.duration === Duration.SIXTY_DAY
+                    ? Prisma.Decimal.max(new Prisma.Decimal(0), new Prisma.Decimal(kit.price60Day).minus(kit.price30Day))
+                    : new Prisma.Decimal(0);
+            const rentalBase = rentalFee.plus(extendedFee);
+            const kitDeposit = new Prisma.Decimal(kit.deposit);
+            const buyerFee = Prisma.Decimal.max(
+                rentalBase.times(settings.buyerFeePct),
+                new Prisma.Decimal(settings.buyerFeeMin),
+            ).toDecimalPlaces(2);
+            const shippingFee =
+                fulfillmentMethod === FulfillmentMethod.SHIPPING
+                    ? new Prisma.Decimal(kit.shippingFee ?? 0)
+                    : fulfillmentMethod === FulfillmentMethod.LOCAL_DELIVERY
+                      ? new Prisma.Decimal(kit.localDeliveryFee ?? 0)
+                      : new Prisma.Decimal(0);
+
+            const total = rentalBase.plus(kitDeposit).plus(buyerFee).plus(shippingFee);
+
+            return this.prisma.cart.create({
+                data: {
+                    userId,
+                    kitId: kit.id,
+                    holidayId: dto.holidayId,
+                    duration: dto.duration,
+                    startDate,
+                    endDate,
+                    rentalFee,
+                    extendedFee,
+                    kitDeposit,
+                    addOnsFee: new Prisma.Decimal(0),
+                    addOnDeposit: new Prisma.Decimal(0),
+                    fulfillmentMethod,
+                    buyerFee,
+                    shippingFee,
+                    total,
+                },
+                include: cartInclude,
+            });
+        }
+
         const addOnRecords = requestedAddOns.length
             ? await this.prisma.addOn.findMany({
                   where: { id: { in: requestedAddOns.map((a) => a.addOnId) } },

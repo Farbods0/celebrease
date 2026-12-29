@@ -1,3 +1,4 @@
+import { MarketplaceService } from "@/marketplace/marketplace.service";
 import { PrismaService } from "@/common/services/prisma.service";
 import { Injectable } from "@nestjs/common";
 import { UpdateSettingsDto } from "./dto/update-settings.dto";
@@ -25,11 +26,16 @@ const PUBLIC_FIELDS: Record<string, boolean> = {
     announcementBannerActive: true,
     yearlyDiscountPercent: true,
     aLaCarteStartingPrice: true,
+    marketplaceEnabled: true,
+    marketplaceScope: true,
 };
 
 @Injectable()
 export class SettingsService {
-    constructor(private readonly prisma: PrismaService) {}
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly marketplace: MarketplaceService,
+    ) {}
 
     async get() {
         return this.prisma.siteSettings.upsert({
@@ -49,10 +55,12 @@ export class SettingsService {
     }
 
     async update(dto: UpdateSettingsDto) {
-        return this.prisma.siteSettings.upsert({
+        const updated = await this.prisma.siteSettings.upsert({
             where: { id: "singleton" },
             create: { id: "singleton", ...dto },
             update: dto,
         });
+        await this.marketplace.invalidateCache();
+        return updated;
     }
 }

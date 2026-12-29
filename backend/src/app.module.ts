@@ -9,9 +9,11 @@ import { DashboardModule } from "@/dashboard/dashboard.module";
 import { HolidaysModule } from "@/holidays/holidays.module";
 import { InventoryModule } from "@/inventory/inventory.module";
 import { KitsModule } from "@/kits/kits.module";
+import { MarketplaceModule } from "@/marketplace/marketplace.module";
 import { OrdersModule } from "@/orders/orders.module";
 import { PlansModule } from "@/plans/plans.module";
 import { ReviewsModule } from "@/reviews/reviews.module";
+import { SellerModule } from "@/seller/seller.module";
 import { SettingsModule } from "@/settings/settings.module";
 import { StripeModule } from "@/stripe/stripe.module";
 import { SubscriptionsModule } from "@/subscriptions/subscriptions.module";
@@ -21,6 +23,7 @@ import { CacheModule } from "@nestjs/cache-manager";
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
+import { ScheduleModule } from "@nestjs/schedule";
 import { ServeStaticModule } from "@nestjs/serve-static";
 import { AuthGuard } from "@thallesp/nestjs-better-auth";
 import { join } from "path";
@@ -39,6 +42,7 @@ import { join } from "path";
         CacheModule.register({
             isGlobal: true,
         }),
+        ScheduleModule.forRoot(),
         CommonModule,
         StripeModule,
         UploadModule,
@@ -55,6 +59,8 @@ import { join } from "path";
         DashboardModule,
         ReviewsModule,
         SettingsModule,
+        MarketplaceModule,
+        SellerModule,
     ],
     controllers: [AppController],
     providers: [AppService, { provide: APP_GUARD, useClass: AuthGuard }],

@@ -5,6 +5,7 @@ export const config = () => ({
     apiPrefix: process.env.API_PREFIX,
     appVersion: process.env.APP_VERSION,
     client: process.env.CLIENT,
+    frontendUrl: process.env.FRONTEND_URL || process.env.CLIENT?.split(",")[0]?.trim() || "http://localhost:4000",
 
     databaseUrl: process.env.DATABASE_URL,
 

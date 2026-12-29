@@ -9,6 +9,7 @@ import {
     ApiCart,
     ApiSubscription,
     DeliveryOption,
+    FulfillmentMethod,
     KitTier,
     baseURL,
     createOrderCheckout,
@@ -76,7 +77,7 @@ export default function CheckoutDetails({
             city: address?.city ?? "",
             state: address?.state ?? "",
             zip: address?.postalCode ?? "",
-            country: address?.country ?? "",
+            country: address?.country || "US",
         },
         validators: {
             onChange: checkoutSchema,
@@ -121,22 +122,27 @@ export default function CheckoutDetails({
     const [deliveryType, setDeliveryType] = useState<DeliveryOption>(subscription ? "EXPRESS" : "STANDARD");
     const [deliveryNotes, setDeliveryNotes] = useState("");
 
-    const shippingFee = subscription ? 0 : deliveryType === "STANDARD" ? 15.0 : 25.0;
-
     const availableSlots = subscription?.holidaySlots?.filter((s) => s.status === "PENDING") ?? [];
     const kitDiscountPct = subscription ? (subscription.plan?.kitDiscount ?? 0) / 100 : 0;
     const addOnDiscountPct = subscription ? (subscription.plan?.addOnDiscount ?? 0) / 100 : 0;
 
-    const priced = (carts ?? []).map((cart, idx) => {
+    let nextSlotIdx = 0;
+    const priced = (carts ?? []).map((cart) => {
+        const isSeller = Boolean(cart.kit?.sellerId || cart.fulfillmentMethod || (cart.buyerFee != null && Number(cart.buyerFee) > 0));
         const rentalBase = Number(cart.rentalFee ?? 0) + Number(cart.extendedFee ?? 0);
         const addOnBase = Number(cart.addOnsFee ?? 0);
         const deposit = Number(cart.kitDeposit ?? 0) + Number(cart.addOnDeposit ?? 0);
-        const slotIndex = idx < availableSlots.length ? availableSlots[idx].slotNumber : null;
+        const buyerFee = isSeller ? Number(cart.buyerFee ?? 0) : 0;
+        const sellerShipping = isSeller ? Number(cart.shippingFee ?? 0) : 0;
+        const slotIndex = !isSeller && nextSlotIdx < availableSlots.length ? availableSlots[nextSlotIdx++].slotNumber : null;
         const rentalDiscount = slotIndex !== null ? rentalBase * kitDiscountPct : 0;
         const addOnDiscount = slotIndex !== null ? addOnBase * addOnDiscountPct : 0;
         const lineDiscountedSubtotal = rentalBase - rentalDiscount + addOnBase - addOnDiscount + deposit;
-        return { cart, rentalBase, addOnBase, rentalDiscount, addOnDiscount, deposit, lineDiscountedSubtotal, slotIndex };
+        return { cart, isSeller, rentalBase, addOnBase, rentalDiscount, addOnDiscount, buyerFee, sellerShipping, deposit, lineDiscountedSubtotal, slotIndex };
     });
+
+    const hasFirstPartyCart = priced.some((p) => !p.isSeller);
+    const firstPartyShipping = !hasFirstPartyCart ? 0 : subscription ? 0 : deliveryType === "STANDARD" ? 15.0 : 25.0;
 
     const totals = priced.reduce(
         (acc, p) => {
@@ -144,16 +150,19 @@ export default function CheckoutDetails({
             acc.addOns += p.addOnBase;
             acc.rentalDiscount += p.rentalDiscount;
             acc.addOnDiscount += p.addOnDiscount;
+            acc.buyerFee += p.buyerFee;
+            acc.sellerShipping += p.sellerShipping;
             acc.deposit += p.deposit;
             acc.lineTotal += p.lineDiscountedSubtotal;
             return acc;
         },
-        { rental: 0, addOns: 0, rentalDiscount: 0, addOnDiscount: 0, deposit: 0, lineTotal: 0 },
+        { rental: 0, addOns: 0, rentalDiscount: 0, addOnDiscount: 0, buyerFee: 0, sellerShipping: 0, deposit: 0, lineTotal: 0 },
     );
+    const shippingFee = firstPartyShipping + totals.sellerShipping;
     const totalDiscount = totals.rentalDiscount + totals.addOnDiscount;
     const taxableAfterDiscount = totals.rental - totals.rentalDiscount + totals.addOns - totals.addOnDiscount;
     const taxes = taxableAfterDiscount * 0.08;
-    const dueToday = totals.lineTotal + taxes + shippingFee;
+    const dueToday = totals.lineTotal + totals.buyerFee + taxes + shippingFee;
 
     return (
         <>
@@ -169,7 +178,7 @@ export default function CheckoutDetails({
                 /* Section heading row */
                 .co-sec-head { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
                 .co-sec-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--cb-gradient-soft); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
-                .co-sec-head h2 { font-size: 20px; font-weight: 700; font-family: "Playfair Display", Georgia, serif; margin: 0; }
+                .co-sec-head h2 { font-size: 20px; font-weight: 700; font-family: "Playfair Display", Georgia, serif; margin: 0; color: var(--cb-ink); }
                 .co-step-badge { margin-left: auto; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cb-magenta); background: rgba(220,0,117,0.08); padding: 4px 10px; border-radius: var(--cb-r-pill); white-space: nowrap; }
 
                 /* Fields */
@@ -210,7 +219,7 @@ export default function CheckoutDetails({
                 .co-ship-opt.selected .co-ship-radio { border-color: var(--cb-purple); background: var(--cb-purple); }
                 .co-ship-opt.selected .co-ship-radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; display: block; }
                 .co-ship-info { flex: 1; }
-                .co-ship-label { font-weight: 600; font-size: 15px; margin-bottom: 2px; display: flex; align-items: center; gap: 8px; }
+                .co-ship-label { font-weight: 600; font-size: 15px; margin-bottom: 2px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--cb-ink); }
                 .co-ship-badge { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 8px; border-radius: var(--cb-r-pill); }
                 .co-ship-badge-std { background: rgba(155,47,201,0.1); color: var(--cb-purple); }
                 .co-ship-badge-exp { background: linear-gradient(to right,rgba(155,47,201,0.15),rgba(220,0,117,0.12)); color: var(--cb-magenta); }
@@ -221,7 +230,7 @@ export default function CheckoutDetails({
                 /* ===== Summary card ===== */
                 .co-summary { background: #fff; border: 1px solid var(--cb-line); border-radius: var(--cb-r-card); padding: 28px; box-shadow: var(--cb-shadow-sm); position: sticky; top: 90px; display: flex; flex-direction: column; gap: 0; }
                 .co-summary-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
-                .co-summary-head h2 { font-size: 21px; font-weight: 700; font-family: "Playfair Display", Georgia, serif; margin: 0; }
+                .co-summary-head h2 { font-size: 21px; font-weight: 700; font-family: "Playfair Display", Georgia, serif; margin: 0; color: var(--cb-ink); }
                 .co-summary-edit { font-size: 13px; color: var(--cb-purple); font-weight: 600; transition: opacity .2s; }
                 .co-summary-edit:hover { opacity: .75; }
 
@@ -238,7 +247,7 @@ export default function CheckoutDetails({
                 /* Rental dates */
                 .co-dates { background: var(--cb-lavender); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
                 .co-dates-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cb-ink-muted); margin-bottom: 5px; }
-                .co-dates-range { font-size: 13px; font-weight: 600; color: var(--cb-ink); display: flex; align-items: center; gap: 6px; }
+                .co-dates-range { font-size: 13px; font-weight: 600; color: var(--cb-ink); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
                 .co-dates-sep { color: var(--cb-ink-soft); }
 
                 /* Shipping summary badge */
@@ -248,7 +257,7 @@ export default function CheckoutDetails({
                 .co-lines { display: flex; flex-direction: column; gap: 9px; padding-bottom: 14px; border-bottom: 1px solid var(--cb-line); margin-bottom: 14px; }
                 .co-line { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
                 .co-line .lbl { color: var(--cb-ink-muted); }
-                .co-line .val { font-weight: 500; }
+                .co-line .val { font-weight: 500; color: var(--cb-ink); }
                 .co-line .val-free { color: #059669; font-weight: 600; }
                 .co-line .val-deposit { color: var(--cb-purple); font-weight: 600; }
                 .co-line .val-discount { color: #059669; font-weight: 600; }
@@ -257,7 +266,7 @@ export default function CheckoutDetails({
                 .co-totals { display: flex; flex-direction: column; gap: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--cb-line); margin-bottom: 16px; }
                 .co-total-line { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
                 .co-total-line .lbl { color: var(--cb-ink-muted); }
-                .co-total-line .val { font-weight: 500; }
+                .co-total-line .val { font-weight: 500; color: var(--cb-ink); }
                 .co-grand { padding-top: 10px; border-top: 1px solid var(--cb-line); margin-top: 6px; }
                 .co-grand .lbl { color: var(--cb-ink); font-size: 17px; font-weight: 600; }
                 .co-grand .val { font-family: "Playfair Display", Georgia, serif; font-size: 26px; font-weight: 700; background: var(--cb-gradient-h); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
@@ -270,7 +279,7 @@ export default function CheckoutDetails({
                 /* Agreements */
                 .co-agreements { display: flex; flex-direction: column; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--cb-line); margin-bottom: 16px; }
                 .co-agree-row { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
-                .co-agree-text { font-size: 13px; color: var(--cb-ink-muted); line-height: 1.5; select-none: true; }
+                .co-agree-text { font-size: 13px; color: var(--cb-ink-muted); line-height: 1.5; user-select: none; }
                 .co-agree-text a { color: var(--cb-purple); font-weight: 600; }
                 .co-agree-text a:hover { text-decoration: underline; }
 
@@ -286,6 +295,51 @@ export default function CheckoutDetails({
                 /* Trust badges */
                 .co-trust { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
                 .co-trust-badge { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--cb-ink-muted); }
+
+                /* Dark mode overrides */
+                .dark .co-card,
+                .dark .co-summary,
+                .dark .co-ship-opt,
+                .dark .co-field input,
+                .dark .co-field select,
+                .dark .co-field textarea {
+                    background: var(--card);
+                    border-color: var(--border);
+                    color: var(--foreground);
+                }
+                .dark .co-sec-head h2,
+                .dark .co-summary-head h2,
+                .dark .co-field label,
+                .dark .co-ship-label,
+                .dark .co-ship-price,
+                .dark .co-kit-name,
+                .dark .co-dates-range,
+                .dark .co-line .val,
+                .dark .co-total-line .val,
+                .dark .co-grand .lbl {
+                    color: var(--foreground);
+                }
+                .dark .co-ship-eta,
+                .dark .co-kit-meta,
+                .dark .co-dates-label,
+                .dark .co-ship-summary,
+                .dark .co-line .lbl,
+                .dark .co-total-line .lbl,
+                .dark .co-agree-text,
+                .dark .co-secure,
+                .dark .co-trust-badge {
+                    color: var(--muted-foreground);
+                }
+                .dark .co-dates,
+                .dark .co-ship-summary {
+                    background: var(--muted);
+                }
+                .dark .co-deposit-callout {
+                    background: rgba(155,47,201,0.16);
+                }
+                .dark .co-deposit-callout p {
+                    color: var(--foreground);
+                }
 
                 /* Responsive */
                 @media (max-width: 980px) {
@@ -583,13 +637,21 @@ export default function CheckoutDetails({
                             </div>
 
                             {/* Kit items */}
-                            {priced.map(({ cart, rentalBase, addOnBase, rentalDiscount, addOnDiscount, deposit, slotIndex }, idx) => (
+                            {priced.map(({ cart, isSeller, slotIndex }) => {
+                                const fulfillmentText: Record<FulfillmentMethod, string> = {
+                                    SHIPPING: "Seller Shipping",
+                                    PICKUP: "Local Pickup",
+                                    LOCAL_DELIVERY: "Local Delivery",
+                                };
+                                const thumbSrc = isSeller && cart.kit?.images?.[0] ? img(cart.kit.images[0]) : img(cart.holiday?.image);
+                                const kitTitle = (isSeller && cart.kit?.title) ? cart.kit.title : (cart.holiday?.name ?? "Holiday Kit");
+                                return (
                                 <div key={cart.id} className="co-kit-row">
-                                    {cart.holiday?.image ? (
+                                    {thumbSrc ? (
                                         <img
                                             loading="lazy"
-                                            src={img(cart.holiday.image)}
-                                            alt={cart.holiday?.name ?? "Holiday kit"}
+                                            src={thumbSrc}
+                                            alt={kitTitle}
                                             className="co-kit-thumb"
                                             width={64}
                                             height={64}
@@ -600,19 +662,26 @@ export default function CheckoutDetails({
                                         </div>
                                     )}
                                     <div className="co-kit-info">
-                                        <div className="co-kit-name">{cart.holiday?.name ?? "Holiday Kit"}</div>
+                                        <div className="co-kit-name">{kitTitle}</div>
                                         <div className="co-kit-meta">
                                             {cart.kit?.tier ? (tierLabel[cart.kit.tier] ?? "Kit") : "Kit"} &middot; {formatRange(cart.startDate, cart.endDate)}
                                         </div>
                                         <span className="co-tier-pill">&#10022; {cart.kit?.tier ? (tierLabel[cart.kit.tier] ?? "Kit") : "Kit"}</span>
-                                        {slotIndex !== null && subscription && (
+                                        {isSeller && cart.fulfillmentMethod && (
+                                            <div className="co-slot-note" style={{ color: "var(--cb-ink-muted)" }}>
+                                                {fulfillmentText[cart.fulfillmentMethod]}
+                                                {cart.kit?.seller ? ` · Sold by ${cart.kit.seller.displayName}` : ""}
+                                            </div>
+                                        )}
+                                        {!isSeller && slotIndex !== null && subscription && (
                                             <div className="co-slot-note">
                                                 Subscription slot {slotIndex} of {subscription.plan?.holidaysPerYear ?? "?"}
                                             </div>
                                         )}
                                     </div>
                                 </div>
-                            ))}
+                                );
+                            })}
 
                             {/* Add ons summary per cart */}
                             {priced.map(({ cart }) =>
@@ -692,8 +761,14 @@ export default function CheckoutDetails({
                                         )}
                                     </div>
                                 ))}
+                                {totals.buyerFee > 0 && (
+                                    <div className="co-line">
+                                        <span className="lbl">Service fee</span>
+                                        <span className="val">{fmtMoney(totals.buyerFee)}</span>
+                                    </div>
+                                )}
                                 <div className="co-line">
-                                    <span className="lbl">Shipping</span>
+                                    <span className="lbl">Shipping &amp; fulfillment</span>
                                     <span className={`val${shippingFee === 0 ? " val-free" : ""}`}>
                                         {shippingFee === 0 ? "FREE" : fmtMoney(shippingFee)}
                                     </span>
@@ -714,6 +789,12 @@ export default function CheckoutDetails({
                                     <span className="lbl">Subtotal</span>
                                     <span className="val">{fmtMoney(totals.rental + totals.addOns - totalDiscount)}</span>
                                 </div>
+                                {totals.buyerFee > 0 && (
+                                    <div className="co-total-line">
+                                        <span className="lbl">Service fee</span>
+                                        <span className="val">{fmtMoney(totals.buyerFee)}</span>
+                                    </div>
+                                )}
                                 <div className="co-total-line">
                                     <span className="lbl">Shipping</span>
                                     <span className="val" style={shippingFee === 0 ? { color: "#059669", fontWeight: 600 } : {}}>
@@ -768,15 +849,21 @@ export default function CheckoutDetails({
                             </div>
 
                             {/* Place order button */}
-                            <button
-                                type="submit"
-                                className="co-place-btn"
-                                aria-label={`Place reservation for ${fmtMoney(dueToday)}`}
-                                disabled={!agreed1 || !agreed2 || !agreed3}
-                            >
-                                <span aria-hidden="true">🎁</span>
-                                Place Reservation, {fmtMoney(dueToday)} →
-                            </button>
+                            <form.AppForm>
+                                <form.Subscribe selector={(s) => [s.isSubmitting]}>
+                                    {([isSubmitting]) => (
+                                        <button
+                                            type="submit"
+                                            className="co-place-btn"
+                                            aria-label={`Place reservation for ${fmtMoney(dueToday)}`}
+                                            disabled={!agreed1 || !agreed2 || !agreed3 || isSubmitting}
+                                        >
+                                            <span aria-hidden="true">🎁</span>
+                                            {isSubmitting ? "Redirecting to Stripe…" : `Place Reservation, ${fmtMoney(dueToday)} →`}
+                                        </button>
+                                    )}
+                                </form.Subscribe>
+                            </form.AppForm>
 
                             {/* Secure note */}
                             <div className="co-secure">

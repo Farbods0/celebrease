@@ -35,6 +35,7 @@ model User {
     stripeCustomerId String? @unique
 
     address       Address?
+    seller        Seller?
     subscriptions Subscription[]
     holidayLoves  HolidayLove[]
     carts         Cart[]
@@ -177,6 +178,45 @@ enum HolidaySlotStatus {
     SKIPPED
 }
 
+enum SellerStatus {
+    PENDING
+    APPROVED
+    REJECTED
+    SUSPENDED
+}
+
+enum SellerType {
+    INDIVIDUAL
+    BUSINESS
+}
+
+enum ModerationStatus {
+    DRAFT
+    PENDING_REVIEW
+    APPROVED
+    REJECTED
+}
+
+enum FulfillmentMethod {
+    SHIPPING
+    PICKUP
+    LOCAL_DELIVERY
+}
+
+enum PayoutStatus {
+    NOT_APPLICABLE
+    HELD
+    SCHEDULED
+    RELEASED
+    REVERSED
+    FAILED
+}
+
+enum MarketplaceScope {
+    LOCAL
+    NATIONWIDE
+}
+
 // ============================================================
 // HOLIDAY
 // ============================================================
@@ -273,6 +313,68 @@ model Item {
 }
 
 // ============================================================
+// MARKETPLACE (SELLERS, REGIONS, PRICING BANDS)
+// ============================================================
+
+model Seller {
+    id                 String       @id @default(cuid())
+    userId             String       @unique
+    user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+    type               SellerType
+    displayName        String
+    slug               String       @unique
+    businessName       String?
+    bio                String?
+    logo               String?
+    phone              String
+    postalCode         String
+    city               String
+    state              String
+    status             SellerStatus @default(PENDING)
+    rejectionReason    String?
+    commissionOverride Decimal?     @db.Decimal(5, 4)
+    stripeAccountId    String?      @unique
+    payoutsEnabled     Boolean      @default(false)
+    completedOrders    Int          @default(0)
+    createdAt          DateTime     @default(now())
+    updatedAt          DateTime     @updatedAt
+
+    kits   Kit[]
+    orders Order[]
+
+    @@index([status])
+    @@index([postalCode])
+    @@map("seller")
+}
+
+model MarketplaceRegion {
+    id          String   @id @default(cuid())
+    name        String   @unique
+    zipPrefixes String[] @default([])
+    isActive    Boolean  @default(true)
+    sortOrder   Int      @default(0)
+    createdAt   DateTime @default(now())
+    updatedAt   DateTime @updatedAt
+
+    @@map("marketplace_region")
+}
+
+model PricingBand {
+    id                  String   @id @default(cuid())
+    tier                KitTier  @unique
+    min30               Decimal  @db.Decimal(10, 2)
+    max30               Decimal  @db.Decimal(10, 2)
+    min60               Decimal  @db.Decimal(10, 2)
+    max60               Decimal  @db.Decimal(10, 2)
+    minDeposit          Decimal  @db.Decimal(10, 2)
+    maxDeposit          Decimal  @db.Decimal(10, 2)
+    maxLocalDeliveryFee Decimal  @db.Decimal(10, 2)
+    updatedAt           DateTime @updatedAt
+
+    @@map("pricing_band")
+}
+
+// ============================================================
 // KITS
 // ============================================================
 
@@ -282,8 +384,23 @@ model Kit {
     tier      KitTier
     holidayId String
     holiday   Holiday   @relation(fields: [holidayId], references: [id])
+    sellerId  String?
+    seller    Seller?   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
     status    KitStatus @default(DRAFT)
     images    String[]  @default([])
+
+    title                    String?
+    description              String?
+    includedItems            String[]         @default([])
+    sellerStock              Int              @default(1)
+    moderationStatus         ModerationStatus @default(APPROVED)
+    rejectionReason          String?
+    offersShipping           Boolean          @default(true)
+    offersPickup             Boolean          @default(false)
+    offersLocalDelivery      Boolean          @default(false)
+    shippingFee              Decimal?         @db.Decimal(10, 2)
+    localDeliveryFee         Decimal?         @db.Decimal(10, 2)
+    localDeliveryRadiusMiles Int?
 
     price30Day Decimal @db.Decimal(10, 2)
     price60Day Decimal @db.Decimal(10, 2)
@@ -305,9 +422,10 @@ model Kit {
     carts        Cart[]
     orders       Order[]
 
-    @@unique([holidayId, tier])
     @@index([holidayId])
     @@index([tier])
+    @@index([sellerId])
+    @@index([moderationStatus])
     @@map("kit")
 }
 
@@ -472,9 +590,12 @@ model Cart {
     rentalFee    Decimal  @db.Decimal(10, 2) // Rental Fee
     extendedFee  Decimal  @db.Decimal(10, 2) // Extended Fee if 60 days
     kitDeposit   Decimal  @db.Decimal(10, 2) // Kit Deposit (Refundable)
-    addOnsFee    Decimal  @db.Decimal(10, 2) // Add-ons Fee
-    addOnDeposit Decimal  @db.Decimal(10, 2) // Add-ons Deposit (Refundable)
-    total        Decimal  @db.Decimal(10, 2) // Total
+    addOnsFee         Decimal           @db.Decimal(10, 2) // Add-ons Fee
+    addOnDeposit      Decimal           @db.Decimal(10, 2) // Add-ons Deposit (Refundable)
+    fulfillmentMethod FulfillmentMethod @default(SHIPPING)
+    buyerFee          Decimal           @default(0) @db.Decimal(10, 2)
+    shippingFee       Decimal           @default(0) @db.Decimal(10, 2)
+    total             Decimal           @db.Decimal(10, 2) // Total
     createdAt    DateTime @default(now())
     updatedAt    DateTime @updatedAt
 
@@ -551,22 +672,33 @@ model Order {
     kit            Kit                      @relation(fields: [kitId], references: [id])
     holidayId      String
     holiday        Holiday                  @relation(fields: [holidayId], references: [id])
+    sellerId       String?
+    seller         Seller?                  @relation(fields: [sellerId], references: [id])
+    fulfillmentMethod FulfillmentMethod     @default(SHIPPING)
 
     duration  Duration @default(THIRTY_DAY)
     startDate DateTime
     endDate   DateTime
 
     // Pricing
-    rentalFee     Decimal @db.Decimal(10, 2)
-    extendedFee   Decimal @db.Decimal(10, 2)
-    kitDeposit    Decimal @db.Decimal(10, 2)
-    addOnsFee     Decimal @db.Decimal(10, 2)
-    addOnDeposit  Decimal @db.Decimal(10, 2)
-    kitDiscount   Decimal @db.Decimal(10, 2)
-    addOnDiscount Decimal @db.Decimal(10, 2)
-    total         Decimal @db.Decimal(10, 2)
-    tax           Decimal @db.Decimal(10, 2)
-    shippingFee   Decimal @db.Decimal(10, 2)
+    rentalFee          Decimal @db.Decimal(10, 2)
+    extendedFee        Decimal @db.Decimal(10, 2)
+    kitDeposit         Decimal @db.Decimal(10, 2)
+    addOnsFee          Decimal @db.Decimal(10, 2)
+    addOnDeposit       Decimal @db.Decimal(10, 2)
+    kitDiscount        Decimal @db.Decimal(10, 2)
+    addOnDiscount      Decimal @db.Decimal(10, 2)
+    buyerFee           Decimal @default(0) @db.Decimal(10, 2)
+    platformCommission Decimal @default(0) @db.Decimal(10, 2)
+    sellerPayout       Decimal @default(0) @db.Decimal(10, 2)
+    total              Decimal @db.Decimal(10, 2)
+    tax                Decimal @db.Decimal(10, 2)
+    shippingFee        Decimal @db.Decimal(10, 2)
+
+    // Payout (marketplace)
+    payoutStatus     PayoutStatus @default(NOT_APPLICABLE)
+    payoutReleaseAt  DateTime?
+    stripeTransferId String?
 
     // Status
     status        OrderStatus   @default(PENDING)
@@ -611,6 +743,8 @@ model Order {
     @@index([userId])
     @@index([status])
     @@index([orderNumber])
+    @@index([sellerId])
+    @@index([payoutStatus, payoutReleaseAt])
     @@map("order")
 }
 
@@ -707,9 +841,19 @@ model SiteSettings {
     tagline                 String   @default("Celebrate beautifully, without the storage.")
     announcementBanner      String   @default("")
     announcementBannerActive Boolean @default(false)
-    yearlyDiscountPercent   Int      @default(20)
-    aLaCarteStartingPrice   Float    @default(79.00)
-    updatedAt               DateTime @updatedAt
+    yearlyDiscountPercent   Int              @default(20)
+    aLaCarteStartingPrice   Float            @default(79.00)
+    marketplaceEnabled      Boolean          @default(false)
+    marketplaceScope        MarketplaceScope @default(LOCAL)
+    sellerCommissionPct     Float            @default(0.10)
+    buyerFeePct             Float            @default(0.05)
+    buyerFeeMin             Float            @default(2.99)
+    maxShippingFee          Float            @default(35)
+    newSellerHoldOrders     Int              @default(3)
+    payoutDelayDays         Int              @default(3)
+    sellerApplicationsOpen       Boolean          @default(true)
+    sellerApplicationNotifyEmail String           @default("")
+    updatedAt                    DateTime         @updatedAt
 
     @@map("site_settings")
 }

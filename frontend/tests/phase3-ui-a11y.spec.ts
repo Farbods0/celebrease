@@ -16,7 +16,7 @@ const PASSWORD = 'AuditPassword123!';
 
 let adminUserId = '';
 
-test.describe('Phase 3 UI/UX & Accessibility Verification', () => {
+test.describe.serial('Phase 3 UI/UX & Accessibility Verification', () => {
   test.beforeAll(async () => {
     const res = await fetch(`${BACKEND_URL}/api/auth/sign-up/email`, {
       method: 'POST',
@@ -131,5 +131,15 @@ test.describe('Phase 3 UI/UX & Accessibility Verification', () => {
 
     const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     expect(overflowX).toBe(false);
+
+    // Clicking .sb-user name does NOT sign out; clicking explicit .sb-signout-btn DOES sign out
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('.sb-user .nm').click();
+    await page.waitForTimeout(300);
+    expect(page.url()).not.toContain('/signin');
+
+    await page.locator('.sb-signout-btn').click();
+    await page.waitForURL(/\/signin/, { timeout: 10000 });
+    expect(page.url()).toContain('/signin');
   });
 });

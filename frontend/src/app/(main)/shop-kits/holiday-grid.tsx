@@ -208,14 +208,20 @@ function HolidayGridContent({
 function CatalogGridSkeleton() {
     return (
         <>
-            <div className="border-b border-[var(--cb-line)] py-4 px-6">
-                <div style={{ maxWidth: "var(--cb-max)", margin: "0 auto" }} className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex gap-2">
-                        <Skeleton className="h-9 w-24 rounded-full" />
-                        <Skeleton className="h-9 w-24 rounded-full" />
-                        <Skeleton className="h-9 w-24 rounded-full" />
+            <div className="cb-filter-bar">
+                <div style={{ maxWidth: "var(--cb-max)", margin: "0 auto" }} className="flex flex-wrap items-center gap-[14px]">
+                    <div className="flex gap-2 w-full sm:w-auto sm:flex-1">
+                        <Skeleton className="h-[34px] w-20 rounded-full" />
+                        <Skeleton className="h-[34px] w-24 rounded-full" />
+                        <Skeleton className="h-[34px] w-20 rounded-full" />
                     </div>
-                    <Skeleton className="h-9 w-48 rounded-full" />
+                    <div className="cb-filter-controls flex items-center gap-3 flex-wrap">
+                        <Skeleton className="h-[40px] w-[220px] flex-1 min-w-[160px] rounded-full" />
+                        <Skeleton className="h-[40px] w-[140px] flex-1 min-w-[140px] rounded-full" />
+                    </div>
+                </div>
+                <div style={{ maxWidth: "var(--cb-max)", margin: "0 auto", paddingTop: "10px" }}>
+                    <Skeleton className="h-4 w-36" />
                 </div>
             </div>
             <section

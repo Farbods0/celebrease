@@ -317,9 +317,9 @@ export function MarketplaceBrowseClient({
                             type="text"
                             inputMode="numeric"
                             maxLength={5}
-                            aria-label="ZIP code for shipping and local pickup"
+                            aria-label="Local pickup ZIP code"
                             aria-invalid={zipError ? "true" : undefined}
-                            placeholder="ZIP (shipping & local)"
+                            placeholder="Local pickup ZIP"
                             value={zipInput}
                             onChange={(e) => {
                                 const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 5);
@@ -338,7 +338,7 @@ export function MarketplaceBrowseClient({
                                 background: "#fff",
                                 color: "var(--cb-ink)",
                                 fontSize: 14,
-                                width: 195,
+                                width: 170,
                             }}
                         />
                         {appliedZip && (
@@ -373,9 +373,9 @@ export function MarketplaceBrowseClient({
 
                 {appliedZip && !zipError && (
                     <p aria-live="polite" style={{ color: "var(--cb-ink-muted)", fontSize: 13.5, margin: "-20px 0 20px 4px" }}>
-                        {isFetching ? `Checking shipping & local availability for ${appliedZip}…` : (
+                        {isFetching ? `Checking local pickup & delivery for ${appliedZip}…` : (
                             <>
-                                Shipping &amp; local pickup availability for ZIP <strong>{appliedZip}</strong> ·{" "}
+                                Local pickup &amp; delivery for ZIP <strong>{appliedZip}</strong> ·{" "}
                                 {kits.filter((k) => k.bookableForZip !== false).length} of {kits.length} kits available
                             </>
                         )}

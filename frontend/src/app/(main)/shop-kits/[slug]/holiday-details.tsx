@@ -381,6 +381,38 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
                                 </span>
                             )}
                         </div>
+                        {hasSellerKits && (
+                            <button
+                                type="button"
+                                onClick={() => setSourceFilter("SELLERS")}
+                                style={{
+                                    width: "100%",
+                                    marginTop: 10,
+                                    padding: "10px 14px",
+                                    borderRadius: 14,
+                                    border: "1px solid var(--cb-line)",
+                                    background: "var(--cb-gradient-soft)",
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "space-between",
+                                    gap: 10,
+                                    cursor: "pointer",
+                                    textAlign: "left",
+                                }}
+                            >
+                                <span style={{ fontSize: 13, color: "var(--cb-ink)" }}>
+                                    Also available from{" "}
+                                    <strong>{initialSellerKits?.length} local {initialSellerKits?.length === 1 ? "seller" : "sellers"}</strong>{" "}
+                                    from{" "}
+                                    <strong>
+                                        ${Math.min(...(initialSellerKits ?? []).map((k) => Number(k.price30Day)))}
+                                    </strong>
+                                </span>
+                                <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--cb-purple)", whiteSpace: "nowrap" }}>
+                                    Compare →
+                                </span>
+                            </button>
+                        )}
                     </div>
 
                     {/* Tier Selector */}
@@ -556,6 +588,11 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
 
             {/* ---- BELOW-FOLD ------------------------------------------------ */}
             <div className="cb-kit-below">
+                {/* Local Sellers Section (surfaced right after fold, before details/add-ons) */}
+                {sourceFilter !== "ORIGINAL" && (
+                    <LocalSellersSection holidayId={holiday.id} holidayName={holiday.name} initialKits={initialSellerKits} />
+                )}
+
                 {sourceFilter !== "SELLERS" && (
                 <>
 
@@ -690,11 +727,6 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
                 </Dialog>
                 </>
                 )}
-
-            {/* Local Sellers Section */}
-            {sourceFilter !== "ORIGINAL" && (
-                <LocalSellersSection holidayId={holiday.id} holidayName={holiday.name} initialKits={initialSellerKits} />
-            )}
 
                 {/* Subscription Upsell Band */}
                 <section aria-label="Subscription offer">

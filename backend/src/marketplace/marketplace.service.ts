@@ -75,10 +75,14 @@ export class MarketplaceService {
         kit: { offersShipping: boolean; offersPickup: boolean; offersLocalDelivery: boolean; seller: { postalCode: string } | null },
         zip?: string,
     ): boolean {
-        if (!zip || zip.trim().length < 3) return true;
-        const buyerPrefix = zip.trim().slice(0, 3);
+        const clean = zip?.trim() ?? "";
+        if (!clean) return true;
+        const buyerPrefix = clean.slice(0, 3);
         const sellerPrefix = kit.seller?.postalCode?.trim().slice(0, 3) ?? "";
-        const buyerRegion = activeRegions.find((r) => r.zipPrefixes.includes(buyerPrefix));
+        const buyerRegion =
+            buyerPrefix.length < 3
+                ? activeRegions.find((r) => r.zipPrefixes.some((p) => p.startsWith(buyerPrefix)))
+                : activeRegions.find((r) => r.zipPrefixes.includes(buyerPrefix));
         const sellerRegion = activeRegions.find((r) => r.zipPrefixes.includes(sellerPrefix));
 
         if (scope === "LOCAL") {

@@ -326,11 +326,7 @@ export function MarketplaceBrowseClient({
                                 const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 5);
                                 setZipInput(digitsOnly);
                                 if (zipError) setZipError(null);
-                                if (digitsOnly.length >= 3) {
-                                    setAppliedZip(digitsOnly);
-                                } else {
-                                    setAppliedZip("");
-                                }
+                                setAppliedZip(digitsOnly);
                             }}
                             style={{
                                 padding: "8px 14px",

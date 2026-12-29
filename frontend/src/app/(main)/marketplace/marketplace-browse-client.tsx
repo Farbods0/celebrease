@@ -43,6 +43,7 @@ export function MarketplaceBrowseClient({
         queryKey: ["marketplace", "kits", "browse", { zip: appliedZip }],
         queryFn: () => getMarketplaceKits(appliedZip ? { zip: appliedZip } : undefined),
         initialData: !appliedZip ? { items: initialKits } : undefined,
+        placeholderData: (prev) => prev,
         staleTime: 60 * 1000,
         enabled,
     });
@@ -316,13 +317,19 @@ export function MarketplaceBrowseClient({
                             type="text"
                             inputMode="numeric"
                             maxLength={5}
-                            aria-label="Check ZIP code"
+                            aria-label="ZIP code for shipping and local pickup"
                             aria-invalid={zipError ? "true" : undefined}
-                            placeholder="Check ZIP (e.g. 94107)"
+                            placeholder="ZIP (shipping & local)"
                             value={zipInput}
                             onChange={(e) => {
-                                setZipInput(e.target.value);
+                                const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 5);
+                                setZipInput(digitsOnly);
                                 if (zipError) setZipError(null);
+                                if (digitsOnly.length === 5) {
+                                    setAppliedZip(digitsOnly);
+                                } else if (digitsOnly.length === 0) {
+                                    setAppliedZip("");
+                                }
                             }}
                             style={{
                                 padding: "8px 14px",
@@ -331,24 +338,9 @@ export function MarketplaceBrowseClient({
                                 background: "#fff",
                                 color: "var(--cb-ink)",
                                 fontSize: 14,
-                                width: 185,
+                                width: 195,
                             }}
                         />
-                        <button
-                            type="submit"
-                            style={{
-                                padding: "8px 16px",
-                                borderRadius: "var(--cb-r-pill)",
-                                border: "none",
-                                background: "var(--cb-ink)",
-                                color: "#fff",
-                                fontSize: 13.5,
-                                fontWeight: 600,
-                                cursor: "pointer",
-                            }}
-                        >
-                            Check
-                        </button>
                         {appliedZip && (
                             <button
                                 type="button"
@@ -381,8 +373,12 @@ export function MarketplaceBrowseClient({
 
                 {appliedZip && !zipError && (
                     <p aria-live="polite" style={{ color: "var(--cb-ink-muted)", fontSize: 13.5, margin: "-20px 0 20px 4px" }}>
-                        Showing availability for ZIP <strong>{appliedZip}</strong> ·{" "}
-                        {kits.filter((k) => k.bookableForZip !== false).length} of {kits.length} kits available
+                        {isFetching ? `Checking shipping & local availability for ${appliedZip}…` : (
+                            <>
+                                Shipping &amp; local pickup availability for ZIP <strong>{appliedZip}</strong> ·{" "}
+                                {kits.filter((k) => k.bookableForZip !== false).length} of {kits.length} kits available
+                            </>
+                        )}
                     </p>
                 )}
 

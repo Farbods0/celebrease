@@ -8,7 +8,6 @@ import {
     type ApiItem,
     type ApiOrder, resolveImageUrl } from "@/lib/api";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
 
 export const Route = createFileRoute("/__main/")({
     loader: async () => {
@@ -38,7 +37,6 @@ const img = resolveImageUrl;
 
 function RouteComponent() {
     const { stats: data, orders, inventory } = Route.useLoaderData();
-    const [range, setRange] = useState<"7" | "30" | "ytd">("30");
 
     const hour = new Date().getHours();
     const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -62,11 +60,6 @@ function RouteComponent() {
                 <div>
                     <h1>{greeting}, {firstName()} 👋</h1>
                     <div className="sub">Here's what's happening across CeleBrease today, {today}.</div>
-                </div>
-                <div className="seg">
-                    <button className={range === "7" ? "on" : ""} onClick={() => setRange("7")}>7 days</button>
-                    <button className={range === "30" ? "on" : ""} onClick={() => setRange("30")}>30 days</button>
-                    <button className={range === "ytd" ? "on" : ""} onClick={() => setRange("ytd")}>YTD</button>
                 </div>
             </div>
 
@@ -181,64 +174,52 @@ function RouteComponent() {
                 </div>
             </div>
 
-            {/* Seasonality & Demand Forecasting */}
+            {/* Holiday Distribution & Operations */}
             <div className="grid-2" style={{ marginTop: 24 }}>
                 <div className="panel">
                     <div className="panel-head">
-                        <h3>Seasonality &amp; Summer Retention</h3>
-                        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--brand-purple)" }}>Live Heatmap</span>
+                        <h3>Holiday Distribution</h3>
+                        <Link to="/holidays">Manage Holidays →</Link>
                     </div>
                     <div className="panel-body" style={{ padding: "16px 22px" }}>
-                        <div style={{ padding: "12px 14px", background: "#FFF8E1", borderRadius: 10, border: "1px solid #FFE082", marginBottom: 16 }}>
-                            <div style={{ fontSize: 13, fontWeight: 700, color: "#B78103", display: "flex", alignItems: "center", gap: 6 }}>
-                                <span>⚠️ Off-Season Retention Alert</span>
+                        {(data.distribution ?? []).length === 0 ? (
+                            <div style={{ textAlign: "center", padding: "20px 0", color: "var(--ink-soft)", fontSize: 13 }}>
+                                No live holiday distribution data recorded yet.
                             </div>
-                            <div style={{ fontSize: 12, color: "#6A4D00", marginTop: 4, lineHeight: 1.4 }}>
-                                July/August show a <strong>14% higher pause rate</strong> between major holidays. Consider launching the <strong>&ldquo;Summer BBQ &amp; Independence Day&rdquo;</strong> filler kit promo.
+                        ) : (
+                            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                                {(data.distribution ?? []).slice(0, 5).map((d) => (
+                                    <div key={d.name} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, paddingBottom: 8, borderBottom: "1px solid var(--line)" }}>
+                                        <span style={{ fontWeight: 600 }}>{d.name}</span>
+                                        <span style={{ fontWeight: 700, color: "var(--brand-purple)" }}>{d.value} orders</span>
+                                    </div>
+                                ))}
                             </div>
-                        </div>
-                        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                            {[
-                                { season: "Autumn (Halloween / Thanksgiving)", status: "98% Active", color: "var(--green)", bg: "var(--green-bg)" },
-                                { season: "Winter (Christmas / Hanukkah / NYE)", status: "100% Fully Booked", color: "var(--brand-purple)", bg: "#F3E8FB" },
-                                { season: "Spring (Easter / St. Patrick's)", status: "91% Active", color: "var(--blue)", bg: "var(--blue-bg)" },
-                                { season: "Summer (4th of July / Off-Season)", status: "82% Active (18% Paused)", color: "var(--amber)", bg: "var(--amber-bg)" },
-                            ].map((s) => (
-                                <div key={s.season} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, paddingBottom: 8, borderBottom: "1px solid var(--line)" }}>
-                                    <span style={{ fontWeight: 600 }}>{s.season}</span>
-                                    <span style={{ background: s.bg, color: s.color, fontWeight: 700, fontSize: 11.5, padding: "3px 9px", borderRadius: 12 }}>{s.status}</span>
-                                </div>
-                            ))}
-                        </div>
+                        )}
                     </div>
                 </div>
 
                 <div className="panel">
                     <div className="panel-head">
-                        <h3>Upcoming Demand Forecast</h3>
-                        <Link to="/inventory">Order Inventory →</Link>
+                        <h3>Operations Queue</h3>
+                        <Link to="/orders">View Orders →</Link>
                     </div>
                     <div className="panel-body" style={{ padding: "16px 22px" }}>
-                        <p style={{ fontSize: 12.5, color: "var(--ink-soft)", marginTop: 0, marginBottom: 14 }}>
-                            Comparing member selected favorite holidays against physical warehouse kit counts.
-                        </p>
-                        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                             {[
-                                { holiday: "🎄 Christmas (Luxury Tier)", demand: 480, stock: 420, alert: "Shortfall of 60 kits", color: "var(--red, #D32F2F)", bg: "#FFEBEE" },
-                                { holiday: "🎃 Halloween (Premium Tier)", demand: 310, stock: 350, alert: "Healthy Buffer (40 surplus)", color: "var(--green)", bg: "var(--green-bg)" },
-                                { holiday: "🦃 Thanksgiving (Starter Tier)", demand: 180, stock: 195, alert: "Optimal Stock", color: "var(--green)", bg: "var(--green-bg)" },
-                                { holiday: "🐰 Easter (Premium Tier)", demand: 220, stock: 150, alert: "Shortfall of 70 kits", color: "var(--red, #D32F2F)", bg: "#FFEBEE" },
-                            ].map((f) => (
-                                <div key={f.holiday} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13.5, fontWeight: 700 }}>
-                                        <span>{f.holiday}</span>
-                                        <span style={{ color: f.color, background: f.bg, padding: "2px 8px", borderRadius: 10, fontSize: 11 }}>{f.alert}</span>
-                                    </div>
-                                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--ink-soft)" }}>
-                                        <span>Demand: <b>{f.demand} reserved</b></span>
-                                        <span>Warehouse: <b>{f.stock} in stock</b></span>
-                                    </div>
-                                </div>
+                                { label: "Active Rentals", count: data.stats.activeRentals, link: "/orders" as const },
+                                { label: "Upcoming Deliveries", count: data.stats.upcomingDeliveries, link: "/orders" as const },
+                                { label: "Pending Returns", count: data.stats.pendingReturns, link: "/returns" as const },
+                                { label: "Inspections Pending", count: data.stats.inspectionsPending, link: "/returns" as const },
+                            ].map((row) => (
+                                <Link
+                                    key={row.label}
+                                    to={row.link}
+                                    style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13.5, paddingBottom: 8, borderBottom: "1px solid var(--line)" }}
+                                >
+                                    <span style={{ fontWeight: 600 }}>{row.label}</span>
+                                    <span style={{ fontWeight: 700, color: row.count > 0 ? "var(--brand-purple)" : "var(--ink-soft)" }}>{row.count}</span>
+                                </Link>
                             ))}
                         </div>
                     </div>

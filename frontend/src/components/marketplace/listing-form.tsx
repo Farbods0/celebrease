@@ -161,19 +161,29 @@ export function ListingForm({ existingKit }: { existingKit?: SellerKit }) {
         }
     };
 
-    const handleSubmit = async (e: React.FormEvent) => {
+    const focusFirstInvalid = (formEl: HTMLFormElement) => {
+        const target = formEl.querySelector<HTMLElement>(
+            'select:not([disabled]), input:not([type="file"]):not([disabled]), textarea:not([disabled])',
+        );
+        target?.focus();
+    };
+
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        const formEl = e.currentTarget;
         setFormError(null);
         if (!holidayId) {
             const msg = "Please select a holiday.";
             setFormError(msg);
             toast.error(msg);
+            focusFirstInvalid(formEl);
             return;
         }
         if (!title.trim() || !description.trim()) {
             const msg = "Please enter a title and description.";
             setFormError(msg);
             toast.error(msg);
+            formEl.querySelector<HTMLElement>('input[placeholder*="Winter" i], input:not([type="file"])')?.focus();
             return;
         }
         if (images.length === 0) {
@@ -187,6 +197,7 @@ export function ListingForm({ existingKit }: { existingKit?: SellerKit }) {
             const msg = "Please add at least one included item.";
             setFormError(msg);
             toast.error(msg);
+            formEl.querySelector<HTMLElement>('input[aria-label="Included item 1"]')?.focus();
             return;
         }
         if (Object.keys(validationErrors).length > 0) {
@@ -325,6 +336,7 @@ export function ListingForm({ existingKit }: { existingKit?: SellerKit }) {
                         <div key={idx} className="flex gap-2">
                             <input
                                 value={item}
+                                aria-label={`Included item ${idx + 1}`}
                                 onChange={(e) => {
                                     const next = [...includedItems];
                                     next[idx] = e.target.value;

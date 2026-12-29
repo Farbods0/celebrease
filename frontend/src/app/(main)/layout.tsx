@@ -13,7 +13,9 @@ export default function MainLayout({
             <Suspense fallback={null}>
                 <NavigationProgressBar />
             </Suspense>
-            {children}
+            <div id="cb-page-content" tabIndex={-1}>
+                {children}
+            </div>
             <CallToAction />
             <Footer />
         </>

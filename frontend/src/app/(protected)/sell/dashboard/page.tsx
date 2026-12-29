@@ -127,6 +127,7 @@ function SellerDashboardInner() {
 
     const [onboardingBusy, setOnboardingBusy] = useState(false);
     const [busyKitId, setBusyKitId] = useState<string | null>(null);
+    const [deleteKitTarget, setDeleteKitTarget] = useState<{ id: string; title: string } | null>(null);
     const [deliveringOrderId, setDeliveringOrderId] = useState<string | null>(null);
 
     useEffect(() => {
@@ -173,12 +174,18 @@ function SellerDashboardInner() {
         }
     };
 
-    const handleDeleteKit = async (id: string) => {
-        if (!window.confirm("Delete this listing?")) return;
-        setBusyKitId(id);
+    const handleDeleteKit = (id: string, title?: string) => {
+        setDeleteKitTarget({ id, title: title || "this listing" });
+    };
+
+    const confirmDeleteKit = async () => {
+        if (!deleteKitTarget || busyKitId === deleteKitTarget.id) return;
+        const targetId = deleteKitTarget.id;
+        setBusyKitId(targetId);
         try {
-            await deleteSellerKit(id);
+            await deleteSellerKit(targetId);
             toast.success("Listing deleted");
+            setDeleteKitTarget(null);
             await queryClient.invalidateQueries({ queryKey: ["seller", "kits"] });
         } catch (err) {
             toast.error(err instanceof Error ? err.message : "Failed to delete listing");
@@ -431,7 +438,7 @@ function SellerDashboardInner() {
                                                 <button
                                                     type="button"
                                                     disabled={busyKitId === kit.id}
-                                                    onClick={() => handleDeleteKit(kit.id)}
+                                                    onClick={() => handleDeleteKit(kit.id, kit.title ?? undefined)}
                                                     className="px-3 py-1 rounded-full border text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
                                                 >
                                                     Delete
@@ -478,38 +485,47 @@ function SellerDashboardInner() {
                                     </div>
 
                                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setShipOrder(o);
-                                                setTrackingNumber(o.trackingNumber ?? "");
-                                                setTrackingUrl(o.trackingUrl ?? "");
-                                            }}
-                                            className="px-3.5 py-1.5 rounded-full border text-xs font-semibold hover:bg-muted"
-                                        >
-                                            Ship
-                                        </button>
-                                        <button
-                                            type="button"
-                                            disabled={deliveringOrderId === o.id}
-                                            onClick={() => handleMarkDelivered(o.id)}
-                                            className="px-3.5 py-1.5 rounded-full border text-xs font-semibold hover:bg-muted disabled:opacity-50"
-                                        >
-                                            {deliveringOrderId === o.id ? "Updating…" : "Mark Delivered"}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setInspectOrder(o);
-                                                setInspectCondition("GOOD");
-                                                setForfeitAmount("0");
-                                                setInspectNotes("");
-                                            }}
-                                            className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-white"
-                                            style={{ background: "var(--cb-purple)" }}
-                                        >
-                                            Inspect Return
-                                        </button>
+                                        {(o.status === "PENDING" || o.status === "RESERVED") && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setShipOrder(o);
+                                                    setTrackingNumber(o.trackingNumber ?? "");
+                                                    setTrackingUrl(o.trackingUrl ?? "");
+                                                }}
+                                                className="px-3.5 py-1.5 rounded-full border text-xs font-semibold hover:bg-muted"
+                                            >
+                                                Ship
+                                            </button>
+                                        )}
+                                        {(o.status === "SHIPPED" || o.status === "PENDING") && (
+                                            <button
+                                                type="button"
+                                                disabled={deliveringOrderId === o.id}
+                                                onClick={() => handleMarkDelivered(o.id)}
+                                                className="px-3.5 py-1.5 rounded-full border text-xs font-semibold hover:bg-muted disabled:opacity-50"
+                                            >
+                                                {deliveringOrderId === o.id ? "Updating…" : "Mark Delivered"}
+                                            </button>
+                                        )}
+                                        {(o.status === "DELIVERED" ||
+                                            o.status === "RETURN_REQUESTED" ||
+                                            o.status === "RETURN_IN_TRANSIT" ||
+                                            o.status === "RETURN_RECEIVED") && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setInspectOrder(o);
+                                                    setInspectCondition("GOOD");
+                                                    setForfeitAmount("0");
+                                                    setInspectNotes("");
+                                                }}
+                                                className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-white"
+                                                style={{ background: "var(--cb-purple)" }}
+                                            >
+                                                Inspect Return
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             ))}
@@ -636,6 +652,34 @@ function SellerDashboardInner() {
                             {orderBusy ? "Submitting…" : "Submit Inspection"}
                         </button>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete Listing Confirmation Dialog */}
+            <Dialog open={!!deleteKitTarget} onOpenChange={(open) => !open && busyKitId === null && setDeleteKitTarget(null)}>
+                <DialogContent>
+                    <DialogTitle>Delete Listing</DialogTitle>
+                    <DialogDescription>
+                        Are you sure you want to delete <strong>{deleteKitTarget?.title}</strong>? This action cannot be undone.
+                    </DialogDescription>
+                    <div className="flex justify-end gap-2 mt-4">
+                        <button
+                            type="button"
+                            disabled={busyKitId !== null}
+                            onClick={() => setDeleteKitTarget(null)}
+                            className="px-4 py-2 rounded-full border text-xs font-semibold hover:bg-muted disabled:opacity-50"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            disabled={busyKitId !== null}
+                            onClick={confirmDeleteKit}
+                            className="px-4 py-2 rounded-full text-xs font-semibold text-white bg-destructive hover:opacity-90 disabled:opacity-50"
+                        >
+                            {busyKitId ? "Deleting…" : "Delete Listing"}
+                        </button>
+                    </div>
                 </DialogContent>
             </Dialog>
         </main>

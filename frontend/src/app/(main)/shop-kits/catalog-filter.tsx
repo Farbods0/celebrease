@@ -51,15 +51,6 @@ export function CatalogFilter({ category, setCategory, search, setSearchQuery, s
     return (
         <div
             className="cb-filter-bar"
-            style={{
-                position: "sticky",
-                top: "69px",
-                zIndex: 50,
-                background: "rgba(255,255,255,0.9)",
-                backdropFilter: "saturate(180%) blur(14px)",
-                WebkitBackdropFilter: "saturate(180%) blur(14px)",
-                borderBottom: "1px solid var(--cb-line)",
-            }}
             role="search"
             aria-label="Filter holidays"
         >
@@ -67,7 +58,6 @@ export function CatalogFilter({ category, setCategory, search, setSearchQuery, s
                 style={{
                     maxWidth: "var(--cb-max)",
                     margin: "0 auto",
-                    padding: "13px 24px",
                     display: "flex",
                     alignItems: "center",
                     gap: "14px",
@@ -111,68 +101,82 @@ export function CatalogFilter({ category, setCategory, search, setSearchQuery, s
                     })}
                 </div>
 
-                {/* Search input */}
-                <div style={{ position: "relative", flexShrink: 0 }}>
-                    <span
-                        aria-hidden="true"
+                <div className="cb-filter-controls flex items-center gap-3 flex-wrap">
+                    {/* Search input */}
+                    <div className="cb-filter-search-wrap" style={{ position: "relative", flexShrink: 0 }}>
+                        <span
+                            aria-hidden="true"
+                            style={{
+                                position: "absolute",
+                                left: "12px",
+                                top: "50%",
+                                transform: "translateY(-50%)",
+                                fontSize: "14px",
+                                color: "var(--cb-ink-soft)",
+                                pointerEvents: "none",
+                            }}
+                        >
+                            ⌕
+                        </span>
+                        <input
+                            type="search"
+                            className="cb-filter-search-input"
+                            value={search}
+                            placeholder="Search holidays…"
+                            aria-label="Search holidays"
+                            onChange={(e) => update("search", e.target.value)}
+                        />
+                        {search !== "" && (
+                            <button
+                                type="button"
+                                aria-label="Clear search"
+                                onClick={() => update("search", "")}
+                                style={{
+                                    position: "absolute",
+                                    right: "8px",
+                                    top: "50%",
+                                    transform: "translateY(-50%)",
+                                    width: "22px",
+                                    height: "22px",
+                                    borderRadius: "9999px",
+                                    border: "none",
+                                    background: "var(--cb-lavender)",
+                                    color: "var(--cb-ink)",
+                                    fontSize: "13px",
+                                    lineHeight: 1,
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    cursor: "pointer",
+                                }}
+                            >
+                                ×
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Sort select */}
+                    <select
+                        value={sort}
+                        onChange={(e) => update("sort", e.target.value)}
+                        aria-label="Sort holidays"
+                        className="cb-filter-select"
                         style={{
-                            position: "absolute",
-                            left: "12px",
-                            top: "50%",
-                            transform: "translateY(-50%)",
-                            fontSize: "14px",
-                            color: "var(--cb-ink-soft)",
-                            pointerEvents: "none",
+                            paddingRight: "32px",
+                            backgroundImage:
+                                "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236D5D84' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")",
+                            backgroundRepeat: "no-repeat",
+                            backgroundPosition: "right 12px center",
+                            appearance: "none",
+                            WebkitAppearance: "none",
                         }}
                     >
-                        ⌕
-                    </span>
-                    <input
-                        type="search"
-                        value={search}
-                        placeholder="Search holidays…"
-                        aria-label="Search holidays"
-                        onChange={(e) => update("search", e.target.value)}
-                        style={{
-                            height: "40px",
-                            padding: "0 16px 0 38px",
-                            borderRadius: "var(--cb-r-pill)",
-                            border: "1.5px solid var(--cb-line)",
-                            fontSize: "14px",
-                            fontFamily: "inherit",
-                            color: "var(--cb-ink)",
-                            background: "#fff",
-                            width: "200px",
-                            outline: "none",
-                        }}
-                    />
+                        <option value="popular">Most popular</option>
+                        <option value="az">A, Z</option>
+                        <option value="price-asc">Price: low to high</option>
+                        <option value="price-desc">Price: high to low</option>
+                    </select>
                 </div>
-
-                {/* Sort select */}
-                <select
-                    value={sort}
-                    onChange={(e) => update("sort", e.target.value)}
-                    aria-label="Sort holidays"
-                    style={{
-                        height: "40px",
-                        padding: "0 32px 0 16px",
-                        borderRadius: "var(--cb-r-pill)",
-                        border: "1.5px solid var(--cb-line)",
-                        fontSize: "14px",
-                        fontFamily: "inherit",
-                        color: "var(--cb-ink)",
-                        background: "#fff url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238979A0' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") no-repeat right 12px center",
-                        cursor: "pointer",
-                        outline: "none",
-                        appearance: "none",
-                        WebkitAppearance: "none",
-                    }}
-                >
-                    <option value="popular">Most popular</option>
-                    <option value="az">A, Z</option>
-                    <option value="price-asc">Price: low to high</option>
-                    <option value="price-desc">Price: high to low</option>
-                </select>
             </div>
 
             {/* Showing count row */}

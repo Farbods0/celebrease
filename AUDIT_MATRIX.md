@@ -220,3 +220,21 @@
 ### Concurrency & Resilience Stress Results
 - **Concurrency Burst (60 parallel requests across `/settings/public`, `/holidays`, `/review/active`):** `0` failures, `43 ms` total, `p95 = 37 ms`.
 - **Simulated API 500 & Rapid Double-Click:** `simulated500CrashOverlay: false`, `pageErrors: []`.
+
+---
+
+## 6. Phase 3 UI/UX Modernization & WCAG AA Verification
+- **Consumer Accessibility & Contrast (`frontend/src/components/main/navbar.tsx`, `frontend/src/app/celebrease.css`, `frontend/src/app/(main)/layout.tsx`):**
+  - Added `.cb-skip-link` ("Skip to main content") focusing `<main>` or `#cb-page-content` without creating nested `<main>` landmarks.
+  - Converted mobile nav drawer into a sibling `position: fixed` `role="dialog" aria-modal="true"` (`#cb-mobile-drawer`) with `aria-expanded`, `Escape` close, `Tab` focus trap, and focus restoration to `.cb-hamburger`.
+  - Added global `.cb :focus-visible` rings, `@media (prefers-reduced-motion: reduce)`, and darkened `--cb-ink-soft` from `#8979A0` to `#6D5D84` (≥5.7:1 on `#fff`).
+- **Consumer Filter Bar (`frontend/src/app/(main)/shop-kits/catalog-filter.tsx`, `celebrease.css`):**
+  - Moved sticky `top: var(--cb-nav-h)` and theme-aware backgrounds into CSS, removed `outline: "none"`, hid native `::-webkit-search-cancel-button`, reserved `padding-right: 34px`, and added an accessible `Clear search` button.
+- **Seller Dashboard & Form (`frontend/src/app/(protected)/sell/dashboard/page.tsx`, `listing-form.tsx`):**
+  - Replaced `window.confirm()` with a `<Dialog>` confirmation modal with pending disabled state, gated `Ship` / `Mark Delivered` / `Inspect Return` actions by `OrderStatus`, added `aria-label` on `includedItems`, and focused the first invalid field on submit failure.
+- **Admin Mobile/Tablet Drawer, Quick-Jumper, Dashboard Honesty & Error Recovery (`admin/src/components/main/sidebar.tsx`, `admin/src/routes/__main/{route.tsx,index.tsx}`, `admin/src/celebrease-admin.css`, `admin/src/components/ui/error-comp.tsx`):**
+  - Added `≤1100px` mobile/tablet `Sidebar` drawer (`role="dialog" aria-modal="true"`, sibling of `.main` outside `.topbar`), wired `Topbar` search to `NAV_GROUPS` quick-jumper, and scoped `auth.signOut()` to an explicit button.
+  - Removed dead `7 days / 30 days / YTD` `range` toggle and hardcoded forecast/seasonality numbers; replaced with live `data.distribution` and `Operations Queue`.
+  - Darkened `--ink-soft` to `#6E5F82` and added `:focus-visible` rings.
+  - Enhanced `ErrorComp` with `role="alert"`, `<Link to="/">Back to Dashboard</Link>`, and collapsible `<details>` with safe `try/catch` copy button.
+- **Phase 3 E2E Verification (`frontend/tests/phase3-ui-a11y.spec.ts`):** `45/45` Playwright tests passing (`33.6s`), `admin` Vitest `2/2` passing, `frontend` & `admin` `tsc --noEmit` 0 errors.

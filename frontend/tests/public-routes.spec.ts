@@ -136,34 +136,6 @@ test.describe('Public Routes & Unauthenticated Guard Regression', () => {
     await expect(page.locator('.cb-holiday-card')).toHaveCount(1);
   });
 
-  test('Non-marketplace kit detail (/shop-kits/christmas) auto-calculates UPS/FedEx shipping on ZIP entry', async ({ page }) => {
-    await page.goto('/shop-kits/christmas', { waitUntil: 'networkidle' });
-    const zipInput = page.locator('#cb-kit-zip');
-    await expect(zipInput).toBeVisible();
-
-    // Non-numeric characters are stripped & 1-2 digits prompt for more digits
-    await zipInput.fill('9a');
-    await expect(zipInput).toHaveValue('9');
-    await expect(page.getByText(/Type 2 more digits to auto-calculate/i)).toBeVisible();
-
-    // 3 digits trigger auto-calculation immediately without a Check button
-    await zipInput.fill('941');
-    await expect(page.getByText(/Estimated delivery:/i)).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText(/Free both ways/i).first()).toBeVisible();
-    await expect(page.getByText(/Auto-routed via/i)).toBeVisible();
-
-    const localRateText = await page.getByText(/Estimated delivery:/i).textContent();
-    await zipInput.fill('10001');
-    await expect(page.getByText(/Estimated delivery:.*4–6 business days/i)).toBeVisible({ timeout: 10000 });
-    const eastCoastText = await page.getByText(/Estimated delivery:/i).textContent();
-    expect(eastCoastText).not.toEqual(localRateText);
-
-    // Clear resets the input and estimate cleanly
-    await zipInput.locator('..').getByRole('button', { name: 'Clear' }).click();
-    await expect(zipInput).toHaveValue('');
-    await expect(page.getByText(/Estimated delivery:/i)).not.toBeVisible();
-  });
-
   test('Marketplace kit detail auto-calculates UPS/FedEx shipping rate & pickup eligibility on ZIP entry', async ({ page }) => {
     await page.goto('/marketplace/kits/preview-seller-starter-2', { waitUntil: 'networkidle' });
     const zipInput = page.locator('#mk-zip');

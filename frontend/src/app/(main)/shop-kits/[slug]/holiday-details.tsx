@@ -11,11 +11,9 @@ import {
     assignMyHolidaySlot,
     baseURL,
     getMySubscription,
-    getShippingRateEstimate,
     HolidayCategory,
     KitTier,
     MarketplaceKit,
-    ShippingEstimate,
 } from "@/lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { auth } from "@/lib/auth";
@@ -95,9 +93,6 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
     const [activeThumb, setActiveThumb] = useState(0);
     const [submitting, setSubmitting] = useState(false);
     const [sourceFilter, setSourceFilter] = useState<"ALL" | "ORIGINAL" | "SELLERS">("ALL");
-    const [zipInput, setZipInput] = useState("");
-    const [shippingEstimate, setShippingEstimate] = useState<ShippingEstimate | null>(null);
-    const [estimatingShipping, setEstimatingShipping] = useState(false);
 
     const { data: session } = auth.useSession();
     const { enabled: marketplaceEnabled } = useMarketplaceConfig();
@@ -125,39 +120,6 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
     /* ---- derived state ------------------------------------------------------ */
 
     const selectedKit = sortedKits.find((k) => k.id === selectedKitId) ?? null;
-    const normalizedZip = zipInput.replace(/\D/g, "").slice(0, 5);
-
-    useEffect(() => {
-        if (normalizedZip.length < 3) {
-            setShippingEstimate(null);
-            setEstimatingShipping(false);
-            return;
-        }
-        let cancelled = false;
-        setEstimatingShipping(true);
-        getShippingRateEstimate({
-            zip: normalizedZip,
-            tier: selectedKit?.tier ?? "PREMIUM",
-        })
-            .then((res) => {
-                if (!cancelled) {
-                    setShippingEstimate(res);
-                }
-            })
-            .catch(() => {
-                if (!cancelled) {
-                    setShippingEstimate(null);
-                }
-            })
-            .finally(() => {
-                if (!cancelled) {
-                    setEstimatingShipping(false);
-                }
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [normalizedZip, selectedKit?.tier]);
     const price30 = selectedKit ? Number(selectedKit.price30Day) : 0;
     const price60 = selectedKit ? Number(selectedKit.price60Day) : 0;
     const kitDeposit = selectedKit ? Number(selectedKit.deposit) : 0;
@@ -557,114 +519,6 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
                                 background: "#fff",
                             }}
                         />
-                    </div>
-
-                    {/* Auto-Calculating Delivery & Carrier Estimator (ZIP) */}
-                    <div
-                        style={{
-                            marginBottom: 16,
-                            padding: 14,
-                            borderRadius: 14,
-                            border: "1.5px solid var(--cb-line)",
-                            background: "var(--background, #fff)",
-                        }}
-                    >
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-                            <label
-                                htmlFor="cb-kit-zip"
-                                style={{
-                                    fontSize: 12,
-                                    fontWeight: 700,
-                                    textTransform: "uppercase" as const,
-                                    letterSpacing: "0.08em",
-                                    color: "var(--cb-ink-muted)",
-                                }}
-                            >
-                                Estimate Delivery &amp; Carrier (ZIP)
-                            </label>
-                            {estimatingShipping && (
-                                <span style={{ fontSize: 11, fontWeight: 600, color: "var(--cb-purple)" }}>
-                                    Calculating…
-                                </span>
-                            )}
-                        </div>
-                        <div style={{ display: "flex", gap: 8 }}>
-                            <input
-                                id="cb-kit-zip"
-                                type="text"
-                                inputMode="numeric"
-                                maxLength={5}
-                                placeholder="Enter ZIP (e.g. 94107 or 10001)"
-                                value={zipInput}
-                                onChange={(e) => setZipInput(e.target.value.replace(/\D/g, "").slice(0, 5))}
-                                style={{
-                                    flex: 1,
-                                    height: 40,
-                                    padding: "0 12px",
-                                    borderRadius: 10,
-                                    border: "1.5px solid var(--cb-line)",
-                                    fontSize: 14,
-                                    fontFamily: "inherit",
-                                    color: "var(--cb-ink)",
-                                    background: "var(--background, #fff)",
-                                }}
-                            />
-                            {normalizedZip.length > 0 && (
-                                <button
-                                    type="button"
-                                    onClick={() => setZipInput("")}
-                                    style={{
-                                        height: 40,
-                                        padding: "0 12px",
-                                        borderRadius: 10,
-                                        border: "1.5px solid var(--cb-line)",
-                                        background: "transparent",
-                                        color: "var(--cb-ink-muted)",
-                                        fontSize: 12,
-                                        fontWeight: 600,
-                                        cursor: "pointer",
-                                    }}
-                                >
-                                    Clear
-                                </button>
-                            )}
-                        </div>
-                        {normalizedZip.length > 0 && normalizedZip.length < 3 && (
-                            <p style={{ margin: "8px 0 0", fontSize: 12, color: "var(--cb-ink-muted)" }}>
-                                Type {3 - normalizedZip.length} more digit{3 - normalizedZip.length === 1 ? "" : "s"} to auto-calculate UPS vs. FedEx delivery…
-                            </p>
-                        )}
-                        <div aria-live="polite">
-                            {normalizedZip.length >= 3 && !estimatingShipping && shippingEstimate && !shippingEstimate.valid && (
-                                <p style={{ margin: "8px 0 0", fontSize: 12, color: "#B45309" }}>
-                                    Unable to calculate delivery estimate for this ZIP right now.
-                                </p>
-                            )}
-                            {shippingEstimate?.valid && shippingEstimate.recommended && (
-                                <div
-                                    style={{
-                                        marginTop: 10,
-                                        padding: "10px 12px",
-                                        borderRadius: 10,
-                                        background: "var(--cb-lavender)",
-                                        border: "1px solid var(--cb-line)",
-                                        fontSize: 12,
-                                    }}
-                                >
-                                    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontWeight: 700, color: "var(--cb-purple)", marginBottom: 2 }}>
-                                        <span>
-                                            Estimated delivery: {shippingEstimate.recommended.estimatedDeliveryWindow}
-                                        </span>
-                                        <span style={{ color: "#15803D" }}>
-                                            Free both ways
-                                        </span>
-                                    </div>
-                                    <div style={{ fontSize: 11, color: "var(--cb-ink-muted)" }}>
-                                        Auto-routed via {shippingEstimate.recommended.service}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
                     </div>
 
                     {/* CTA Buttons */}

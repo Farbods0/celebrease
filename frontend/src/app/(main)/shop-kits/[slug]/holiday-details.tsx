@@ -251,7 +251,8 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
                 <div
                     style={{
                         maxWidth: "var(--cb-max)",
-                        margin: "0 auto 18px",
+                        margin: "0 auto",
+                        padding: "16px 24px 0",
                         display: "flex",
                         flexWrap: "wrap",
                         alignItems: "center",
@@ -419,7 +420,12 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
                     {sortedKits.length > 0 && (
                         <div className="cb-tier-selector" role="group" aria-labelledby="tier-label">
                             <div className="cb-tier-selector-label" id="tier-label">Choose a tier</div>
-                            <div className="cb-tier-options">
+                            <div
+                                className="cb-tier-options"
+                                style={{
+                                    gridTemplateColumns: `repeat(${sortedKits.length}, minmax(0, 1fr))`,
+                                }}
+                            >
                                 {sortedKits.map((k) => {
                                     const isSelected = selectedKitId === k.id;
                                     const isPopular = k.tier === "PREMIUM";
@@ -624,7 +630,7 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
                     <section className="cb-addons-section" aria-labelledby="addons-heading">
                         <div className="cb-sec-label">Elevate your kit</div>
                         <h2 id="addons-heading">Optional add-ons</h2>
-                        <div className="cb-addons-grid" role="group" aria-label="Optional add-ons">
+                        <div className={`cb-addons-grid${addOns.length === 1 ? " single" : ""}`} role="group" aria-label="Optional add-ons">
                             {addOns.map(({ addOn }) => {
                                 const checked = selectedAddons.has(addOn.id);
                                 const deposit = Number(addOn.deposit);

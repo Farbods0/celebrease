@@ -274,8 +274,8 @@ export function MarketplaceKitDetailClient({
             </nav>
 
             <div className="max-w-[1280px] mx-auto px-6 py-8 grid grid-cols-1 lg:grid-cols-2 gap-10 items-start">
-                {/* LEFT: Gallery + Included Items */}
-                <div className="space-y-6">
+                {/* LEFT: Gallery */}
+                <div className="space-y-6 order-1">
                     <div className="rounded-[22px] overflow-hidden border bg-muted aspect-square" style={{ borderColor: "var(--cb-line)" }}>
                         {images[activeThumb] ? (
                             <img
@@ -306,25 +306,10 @@ export function MarketplaceKitDetailClient({
                             ))}
                         </div>
                     )}
-
-                    {/* Included items */}
-                    {kit.includedItems?.length > 0 && (
-                        <div className="rounded-[22px] border p-6 bg-white dark:bg-card" style={{ borderColor: "var(--cb-line)" }}>
-                            <h2 className="text-xl font-bold mb-4">What&apos;s Included</h2>
-                            <ul className="space-y-2.5">
-                                {kit.includedItems.map((item, idx) => (
-                                    <li key={idx} className="flex items-start gap-2.5 text-sm" style={{ color: "var(--cb-ink-muted)" }}>
-                                        <span style={{ color: "var(--cb-purple)", fontWeight: 700 }}>✓</span>
-                                        <span>{item}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    )}
                 </div>
 
-                {/* RIGHT: Booking Panel */}
-                <aside className="space-y-6">
+                {/* RIGHT: Booking Panel (appears right after gallery on mobile) */}
+                <aside className="space-y-6 order-2 lg:row-span-2">
                     <div className="space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
                             <span
@@ -453,9 +438,14 @@ export function MarketplaceKitDetailClient({
 
                     {/* ZIP Eligibility Check */}
                     <div className="rounded-2xl border p-4 space-y-2.5 bg-white dark:bg-card" style={{ borderColor: "var(--cb-line)" }}>
-                        <label htmlFor="mk-zip" className="block text-xs font-bold uppercase tracking-wider" style={{ color: "var(--cb-ink-muted)" }}>
+                        <label htmlFor="mk-zip" className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
                             Check Delivery / Region Eligibility (ZIP)
                         </label>
+                        {scope === "LOCAL" && config?.regions?.length ? (
+                            <p className="text-xs text-muted-foreground">
+                                Currently available in: {config.regions.map((r) => r.name).join(" & ")}
+                            </p>
+                        ) : null}
                         <div className="flex gap-2">
                             <input
                                 id="mk-zip"
@@ -464,7 +454,14 @@ export function MarketplaceKitDetailClient({
                                 maxLength={10}
                                 placeholder="e.g. 94107"
                                 value={effectiveZipInput}
-                                onChange={(e) => setZipInput(e.target.value)}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    setZipInput(val);
+                                    const trimmed = val.trim();
+                                    if (/^\d{5}$/.test(trimmed)) {
+                                        setCheckedZip(trimmed);
+                                    }
+                                }}
                                 className="flex-1 h-10 px-3 rounded-xl border bg-background text-sm"
                             />
                             <button
@@ -530,6 +527,21 @@ export function MarketplaceKitDetailClient({
                                     : `Add to Cart · ${fmtMoney(totalDue)}`}
                     </button>
                 </aside>
+
+                {/* Included items (appears below booking panel on mobile, left column on desktop) */}
+                {kit.includedItems?.length > 0 && (
+                    <div className="rounded-[22px] border p-6 bg-white dark:bg-card order-3 lg:order-none" style={{ borderColor: "var(--cb-line)" }}>
+                        <h2 className="text-xl font-bold mb-4 text-foreground">What&apos;s Included</h2>
+                        <ul className="space-y-2.5">
+                            {kit.includedItems.map((item, idx) => (
+                                <li key={idx} className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                                    <span style={{ color: "var(--cb-purple)", fontWeight: 700 }}>✓</span>
+                                    <span>{item}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
             </div>
         </div>
     );

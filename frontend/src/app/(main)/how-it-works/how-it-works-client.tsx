@@ -160,7 +160,7 @@ export default function HowItWorksClient() {
                 style={{ background: "linear-gradient(160deg, #F5EEFF 0%, #fff 60%)" }}
             >
                 <div className="h-20" />{/* navbar spacer */}
-                <h1 className="mx-auto max-w-2xl text-4xl md:text-5xl font-extrabold tracking-tight">
+                <h1 className="mx-auto max-w-3xl text-4xl md:text-5xl font-extrabold tracking-tight min-h-[2.25em]">
                     <span
                         className="bg-clip-text text-transparent"
                         style={{ backgroundImage: "linear-gradient(135deg, #9B2FC9, #DC0075)" }}

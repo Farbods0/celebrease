@@ -37,6 +37,7 @@ export function MarketplaceBrowseClient({
     const [tier, setTier] = useState<"" | KitTier>("");
     const [zipInput, setZipInput] = useState("");
     const [appliedZip, setAppliedZip] = useState("");
+    const [zipError, setZipError] = useState<string | null>(null);
 
     const { data: kitsData, isFetching } = useQuery({
         queryKey: ["marketplace", "kits", "browse", { zip: appliedZip }],
@@ -97,7 +98,18 @@ export function MarketplaceBrowseClient({
 
     const handleZipSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        setAppliedZip(zipInput.trim());
+        const trimmed = zipInput.trim();
+        if (!trimmed) {
+            setZipError(null);
+            setAppliedZip("");
+            return;
+        }
+        if (!/^\d{5}$/.test(trimmed)) {
+            setZipError("Enter a valid 5-digit US ZIP code (e.g. 94107).");
+            return;
+        }
+        setZipError(null);
+        setAppliedZip(trimmed);
     };
 
     return (
@@ -298,29 +310,36 @@ export function MarketplaceBrowseClient({
 
                     <form
                         onSubmit={handleZipSubmit}
-                        style={{ display: "flex", gap: 8, marginLeft: "auto" }}
+                        style={{ display: "flex", gap: 8, marginLeft: "auto", flexWrap: "wrap", alignItems: "center" }}
                     >
                         <input
                             type="text"
                             inputMode="numeric"
-                            maxLength={10}
+                            maxLength={5}
+                            aria-label="Check ZIP code"
+                            aria-invalid={zipError ? "true" : undefined}
                             placeholder="Check ZIP (e.g. 94107)"
                             value={zipInput}
-                            onChange={(e) => setZipInput(e.target.value)}
+                            onChange={(e) => {
+                                setZipInput(e.target.value);
+                                if (zipError) setZipError(null);
+                            }}
                             style={{
-                                padding: "8px 12px",
-                                borderRadius: 10,
-                                border: "1px solid var(--cb-line)",
+                                padding: "8px 14px",
+                                borderRadius: "var(--cb-r-pill)",
+                                border: zipError ? "1.5px solid #dc2626" : "1.5px solid var(--cb-line)",
+                                background: "#fff",
+                                color: "var(--cb-ink)",
                                 fontSize: 14,
-                                width: 175,
+                                width: 185,
                             }}
                         />
                         <button
                             type="submit"
                             style={{
-                                padding: "8px 14px",
-                                borderRadius: 10,
-                                border: "1px solid var(--cb-line)",
+                                padding: "8px 16px",
+                                borderRadius: "var(--cb-r-pill)",
+                                border: "none",
                                 background: "var(--cb-ink)",
                                 color: "#fff",
                                 fontSize: 13.5,
@@ -336,10 +355,11 @@ export function MarketplaceBrowseClient({
                                 onClick={() => {
                                     setZipInput("");
                                     setAppliedZip("");
+                                    setZipError(null);
                                 }}
                                 style={{
-                                    padding: "8px 10px",
-                                    borderRadius: 10,
+                                    padding: "8px 12px",
+                                    borderRadius: "var(--cb-r-pill)",
                                     border: "1px solid var(--cb-line)",
                                     background: "#fff",
                                     color: "var(--cb-ink-2)",
@@ -352,6 +372,19 @@ export function MarketplaceBrowseClient({
                         )}
                     </form>
                 </div>
+
+                {zipError && (
+                    <p role="alert" style={{ color: "#dc2626", fontSize: 13, fontWeight: 500, margin: "-20px 0 20px 4px" }}>
+                        {zipError}
+                    </p>
+                )}
+
+                {appliedZip && !zipError && (
+                    <p aria-live="polite" style={{ color: "var(--cb-ink-muted)", fontSize: 13.5, margin: "-20px 0 20px 4px" }}>
+                        Showing availability for ZIP <strong>{appliedZip}</strong> ·{" "}
+                        {kits.filter((k) => k.bookableForZip !== false).length} of {kits.length} kits available
+                    </p>
+                )}
 
                 {/* Grid */}
                 {isFetching && !kits.length ? (

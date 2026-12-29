@@ -127,11 +127,11 @@ export function MarketplaceKitDetailClient({
             });
         }
         if (kit.offersLocalDelivery) {
-            const rad = kit.localDeliveryRadiusMiles ? ` within ${kit.localDeliveryRadiusMiles} mi` : "";
+            const rad = ` within ${kit.localDeliveryRadiusMiles ?? 25}-mile radius`;
             opts.push({
                 method: "LOCAL_DELIVERY",
                 label: "Local Delivery",
-                desc: `Hand-delivered by seller${rad}`,
+                desc: `Flat-rate hand-delivery${rad}`,
                 fee: Number(kit.localDeliveryFee ?? 0),
             });
         }

@@ -373,7 +373,12 @@ export class MarketplaceService {
     async adminModerateListing(id: string, dto: ModerateListingDto) {
         const kit = await this.prisma.kit.findFirst({
             where: { id, sellerId: { not: null } },
-            select: { id: true },
+            select: {
+                id: true,
+                offersShipping: true,
+                offersPickup: true,
+                offersLocalDelivery: true,
+            },
         });
         if (!kit) throw new NotFoundException("Seller listing not found");
 
@@ -381,13 +386,35 @@ export class MarketplaceService {
             throw new BadRequestException("A rejection reason is required when rejecting a listing");
         }
 
+        if (dto.offersLocalDelivery === false && !kit.offersShipping && !kit.offersPickup) {
+            throw new BadRequestException("Listing must keep at least one active fulfillment option (Shipping or Local Pickup).");
+        }
+
+        const updateData: Record<string, unknown> = {};
+        if (dto.moderationStatus !== undefined) {
+            updateData.moderationStatus = dto.moderationStatus;
+            updateData.rejectionReason = dto.moderationStatus === "REJECTED" ? dto.rejectionReason : null;
+            updateData.status = dto.moderationStatus === "APPROVED" ? "ACTIVE" : "DRAFT";
+        }
+        if (dto.offersLocalDelivery !== undefined) {
+            updateData.offersLocalDelivery = dto.offersLocalDelivery;
+            if (dto.offersLocalDelivery) {
+                updateData.localDeliveryRadiusMiles = dto.localDeliveryRadiusMiles ?? 25;
+            } else {
+                updateData.localDeliveryFee = null;
+                updateData.localDeliveryRadiusMiles = null;
+            }
+        }
+        if (dto.localDeliveryFee !== undefined && dto.offersLocalDelivery !== false) {
+            updateData.localDeliveryFee = dto.localDeliveryFee;
+            if (dto.localDeliveryRadiusMiles !== undefined) {
+                updateData.localDeliveryRadiusMiles = dto.localDeliveryRadiusMiles;
+            }
+        }
+
         const updated = await this.prisma.kit.update({
             where: { id },
-            data: {
-                moderationStatus: dto.moderationStatus,
-                rejectionReason: dto.moderationStatus === "REJECTED" ? dto.rejectionReason : null,
-                status: dto.moderationStatus === "APPROVED" ? "ACTIVE" : "DRAFT",
-            },
+            data: updateData,
             include: {
                 holiday: { select: { id: true, name: true } },
                 seller: { select: { id: true, displayName: true, slug: true } },

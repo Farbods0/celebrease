@@ -88,8 +88,11 @@ export type UpdateSellerPayload = {
 };
 
 export type ReviewListingPayload = {
-    moderationStatus: "APPROVED" | "REJECTED";
+    moderationStatus?: "APPROVED" | "REJECTED";
     rejectionReason?: string | null;
+    offersLocalDelivery?: boolean;
+    localDeliveryFee?: number | null;
+    localDeliveryRadiusMiles?: number | null;
 };
 
 export type ApiPricingBand = {

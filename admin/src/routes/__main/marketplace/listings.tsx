@@ -87,6 +87,32 @@ function ListingReviewPage() {
         },
     });
 
+    const deliveryMutation = useMutation({
+        mutationFn: ({
+            id,
+            offersLocalDelivery,
+            localDeliveryFee,
+        }: {
+            id: string;
+            offersLocalDelivery: boolean;
+            localDeliveryFee: number | null;
+        }) =>
+            marketplaceApi.reviewListing(id, {
+                offersLocalDelivery,
+                localDeliveryFee: offersLocalDelivery ? localDeliveryFee : null,
+                localDeliveryRadiusMiles: offersLocalDelivery ? 25 : null,
+            }),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["marketplace", "listings"] });
+            toast.success("Local delivery settings updated (25-mile flat fee)");
+        },
+        onError: (err) => {
+            toast.error(err instanceof Error ? err.message : "Failed to update local delivery");
+        },
+    });
+
+    const [deliveryEdits, setDeliveryEdits] = useState<Record<string, { enabled: boolean; fee: string }>>({});
+
     const bandsByTier = useMemo(() => {
         const map = new Map<string, ApiPricingBand>();
         for (const b of bandsQuery.data ?? []) {
@@ -343,11 +369,76 @@ function ListingReviewPage() {
                                                         }`}
                                                     >
                                                         Local Delivery ({money(kit.localDeliveryFee)}
-                                                        {kit.localDeliveryRadiusMiles ? `, ${kit.localDeliveryRadiusMiles} mi` : ""})
+                                                        {` · ${kit.localDeliveryRadiusMiles ?? 25}-mi flat`})
                                                         {band ? ` · max ${money(band.maxLocalDeliveryFee)}` : ""}
                                                     </span>
                                                 )}
                                             </div>
+
+                                            {/* Optional Local Delivery (25-mi flat fee) Admin Control */}
+                                            {(() => {
+                                                const edit = deliveryEdits[kit.id] ?? {
+                                                    enabled: kit.offersLocalDelivery,
+                                                    fee: kit.localDeliveryFee != null ? String(kit.localDeliveryFee) : "15",
+                                                };
+                                                return (
+                                                    <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/20 px-3 py-2 text-xs">
+                                                        <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={edit.enabled}
+                                                                onChange={(e) =>
+                                                                    setDeliveryEdits((prev) => ({
+                                                                        ...prev,
+                                                                        [kit.id]: { ...edit, enabled: e.target.checked },
+                                                                    }))
+                                                                }
+                                                                className="accent-primary size-3.5"
+                                                            />
+                                                            Optional Local Delivery (25-mi flat fee)
+                                                        </label>
+                                                        {edit.enabled && (
+                                                            <div className="inline-flex items-center gap-1.5">
+                                                                <span className="text-muted-foreground">$</span>
+                                                                <input
+                                                                    type="number"
+                                                                    min={0}
+                                                                    step="0.01"
+                                                                    aria-label={`Flat 25-mile local delivery fee for ${kit.title ?? kit.id}`}
+                                                                    value={edit.fee}
+                                                                    onChange={(e) =>
+                                                                        setDeliveryEdits((prev) => ({
+                                                                            ...prev,
+                                                                            [kit.id]: { ...edit, fee: e.target.value },
+                                                                        }))
+                                                                    }
+                                                                    className="h-7 w-20 rounded border bg-background px-2 text-xs"
+                                                                />
+                                                            </div>
+                                                        )}
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            className="h-7 px-2.5 text-xs"
+                                                            disabled={deliveryMutation.isPending}
+                                                            onClick={() => {
+                                                                const parsedFee = edit.enabled ? Number(edit.fee || 0) : null;
+                                                                if (edit.enabled && (Number.isNaN(parsedFee) || Number(parsedFee) < 0)) {
+                                                                    toast.error("Delivery fee must be $0 or greater");
+                                                                    return;
+                                                                }
+                                                                deliveryMutation.mutate({
+                                                                    id: kit.id,
+                                                                    offersLocalDelivery: edit.enabled,
+                                                                    localDeliveryFee: parsedFee,
+                                                                });
+                                                            }}
+                                                        >
+                                                            Save Delivery
+                                                        </Button>
+                                                    </div>
+                                                );
+                                            })()}
 
                                             {kit.moderationStatus === "REJECTED" && kit.rejectionReason && (
                                                 <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">

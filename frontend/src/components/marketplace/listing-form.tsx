@@ -67,7 +67,7 @@ export function ListingForm({ existingKit }: { existingKit?: SellerKit }) {
         existingKit?.localDeliveryFee != null ? String(existingKit.localDeliveryFee) : "",
     );
     const [localDeliveryRadiusMiles, setLocalDeliveryRadiusMiles] = useState(
-        existingKit?.localDeliveryRadiusMiles != null ? String(existingKit.localDeliveryRadiusMiles) : "15",
+        existingKit?.localDeliveryRadiusMiles != null ? String(existingKit.localDeliveryRadiusMiles) : "25",
     );
 
     const [submitting, setSubmitting] = useState(false);
@@ -514,16 +514,21 @@ export function ListingForm({ existingKit }: { existingKit?: SellerKit }) {
                         <input
                             type="checkbox"
                             checked={offersLocalDelivery}
-                            onChange={(e) => setOffersLocalDelivery(e.target.checked)}
+                            onChange={(e) => {
+                                setOffersLocalDelivery(e.target.checked);
+                                if (e.target.checked && !localDeliveryRadiusMiles) {
+                                    setLocalDeliveryRadiusMiles("25");
+                                }
+                            }}
                             className="accent-primary size-4"
                         />
-                        Offer Local Delivery
+                        Offer Local Delivery (Optional · 25-mile flat-fee radius)
                     </label>
                     {offersLocalDelivery && (
-                        <div className="pl-6 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+                        <div className="pl-6 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md items-end">
                             <div className="space-y-1">
                                 <label htmlFor="lf-ldf" className="text-xs font-semibold">
-                                    Delivery Fee ($) {band ? `(max $${Number(band.maxLocalDeliveryFee)})` : ""}
+                                    Flat Delivery Fee ($) {band ? `(max $${Number(band.maxLocalDeliveryFee)})` : ""}
                                 </label>
                                 <input
                                     id="lf-ldf"
@@ -536,17 +541,8 @@ export function ListingForm({ existingKit }: { existingKit?: SellerKit }) {
                                 />
                                 {validationErrors.localDeliveryFee && <p className="text-xs text-destructive">{validationErrors.localDeliveryFee}</p>}
                             </div>
-                            <div className="space-y-1">
-                                <label htmlFor="lf-ldr" className="text-xs font-semibold">Radius (miles)</label>
-                                <input
-                                    id="lf-ldr"
-                                    type="number"
-                                    min={1}
-                                    value={localDeliveryRadiusMiles}
-                                    onChange={(e) => setLocalDeliveryRadiusMiles(e.target.value)}
-                                    className="w-full h-10 px-3 rounded-xl border bg-background text-sm"
-                                />
-                                {validationErrors.localDeliveryRadiusMiles && <p className="text-xs text-destructive">{validationErrors.localDeliveryRadiusMiles}</p>}
+                            <div className="h-10 px-3 rounded-xl border bg-muted/40 flex items-center text-xs font-medium text-muted-foreground">
+                                Flat fee applies within 25-mile radius
                             </div>
                         </div>
                     )}

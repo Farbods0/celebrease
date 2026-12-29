@@ -263,6 +263,28 @@ export async function getMarketplaceKits(params?: {
     return Array.isArray(data) ? { items: data } : { items: data.items ?? [] };
 }
 
+export type CarrierQuote = {
+    carrier: "UPS" | "FedEx";
+    service: string;
+    rate: number;
+    estimatedDaysMin: number;
+    estimatedDaysMax: number;
+    estimatedDeliveryWindow: string;
+};
+
+export type ShippingEstimate = {
+    valid: boolean;
+    destinationZip: string;
+    originZip: string;
+    tier: KitTier;
+    zone: number;
+    weightLbs: number;
+    source: "shippo" | "easypost" | "zone_estimate";
+    recommended: CarrierQuote | null;
+    quotes: CarrierQuote[];
+    savingsVsOtherCarrier: number;
+};
+
 export async function getMarketplaceKitById(id: string): Promise<MarketplaceKit> {
     const res = await fetch(apiURL(`${apiPrefix}/marketplace/kits/${id}`));
     if (!res.ok) {
@@ -284,6 +306,35 @@ export async function getSellerStorefront(
         seller: data.seller ?? data,
         kits: data.kits ?? data.items ?? [],
     };
+}
+
+export async function getShippingRateEstimate(params: {
+    zip: string;
+    tier?: KitTier;
+    originZip?: string;
+}): Promise<ShippingEstimate> {
+    const res = await fetch(apiURL(`${apiPrefix}/kits/shipping-rate`, params));
+    if (!res.ok) {
+        throw new Error(await readError(res, "Failed to estimate shipping rate"));
+    }
+    return res.json();
+}
+
+export async function getMarketplaceKitShippingRate(
+    id: string,
+    zip: string,
+): Promise<{
+    eligibility: {
+        inRegion: boolean;
+        regionName: string | null;
+    };
+    shippingEstimate: ShippingEstimate;
+}> {
+    const res = await fetch(apiURL(`${apiPrefix}/marketplace/kits/${id}/shipping-rate`, { zip }));
+    if (!res.ok) {
+        throw new Error(await readError(res, "Failed to estimate kit shipping rate"));
+    }
+    return res.json();
 }
 
 export async function checkMarketplaceEligibility(zip: string): Promise<MarketplaceEligibility> {

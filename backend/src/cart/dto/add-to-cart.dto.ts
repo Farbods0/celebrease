@@ -41,4 +41,8 @@ export class AddToCartDto {
     @IsEnum(FulfillmentMethod)
     @IsOptional()
     fulfillmentMethod?: FulfillmentMethod;
+
+    @IsString()
+    @IsOptional()
+    destinationZip?: string;
 }

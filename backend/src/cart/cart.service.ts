@@ -1,6 +1,7 @@
 import { PrismaService } from "@/common/services/prisma.service";
 import { AddToCartDto } from "@/cart/dto/add-to-cart.dto";
 import { Duration, FulfillmentMethod } from "@/generated/prisma/enums";
+import { estimateShippingRate } from "@/marketplace/shipping-estimator";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@/generated/prisma/client";
 
@@ -120,12 +121,23 @@ export class CartService {
                 rentalBase.times(settings.buyerFeePct),
                 new Prisma.Decimal(settings.buyerFeeMin),
             ).toDecimalPlaces(2);
-            const shippingFee =
+            let shippingFee =
                 fulfillmentMethod === FulfillmentMethod.SHIPPING
                     ? new Prisma.Decimal(kit.shippingFee ?? 0)
                     : fulfillmentMethod === FulfillmentMethod.LOCAL_DELIVERY
                       ? new Prisma.Decimal(kit.localDeliveryFee ?? 0)
                       : new Prisma.Decimal(0);
+
+            if (fulfillmentMethod === FulfillmentMethod.SHIPPING && dto.destinationZip) {
+                const estimate = await estimateShippingRate({
+                    zip: dto.destinationZip,
+                    tier: kit.tier,
+                    originZip: kit.seller?.postalCode ?? "94107",
+                });
+                if (estimate.valid && estimate.recommended) {
+                    shippingFee = new Prisma.Decimal(estimate.recommended.rate);
+                }
+            }
 
             const total = rentalBase.plus(kitDeposit).plus(buyerFee).plus(shippingFee);
 

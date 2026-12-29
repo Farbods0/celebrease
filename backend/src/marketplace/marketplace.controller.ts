@@ -1,6 +1,6 @@
 import { KitTier } from "@/generated/prisma/enums";
 import { MarketplaceService } from "@/marketplace/marketplace.service";
-import { Controller, Get, Header, Param, Query } from "@nestjs/common";
+import { BadRequestException, Controller, Get, Header, Param, Query } from "@nestjs/common";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 
 @Controller("marketplace")
@@ -18,6 +18,21 @@ export class MarketplaceController {
     @Header("Cache-Control", "public, s-maxage=30, stale-while-revalidate=60")
     checkEligibility(@Query("zip") zip?: string) {
         return this.marketplace.checkZipEligibility(zip);
+    }
+
+    @Get("shipping-rate")
+    @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120")
+    estimateShippingRate(@Query("zip") zip?: string, @Query("tier") tier?: KitTier, @Query("originZip") originZip?: string) {
+        if (tier !== undefined && !Object.values(KitTier).includes(tier)) {
+            throw new BadRequestException("Invalid kit tier");
+        }
+        return this.marketplace.estimateShipping({ zip, tier, originZip });
+    }
+
+    @Get("kits/:id/shipping-rate")
+    @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120")
+    estimateKitShippingRate(@Param("id") id: string, @Query("zip") zip?: string) {
+        return this.marketplace.estimateKitShipping(id, zip);
     }
 
     @Get("kits")

@@ -4,6 +4,7 @@ import { ModerateListingDto } from "@/marketplace/dto/moderate-listing.dto";
 import { UpdatePricingBandsDto } from "@/marketplace/dto/pricing-band.dto";
 import { CreateRegionDto, UpdateRegionDto } from "@/marketplace/dto/region.dto";
 import { UpdateSellerStatusDto } from "@/marketplace/dto/update-seller-status.dto";
+import { estimateShippingRate } from "@/marketplace/shipping-estimator";
 import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Cache } from "cache-manager";
@@ -489,5 +490,41 @@ export class MarketplaceService {
         const deleted = await this.prisma.marketplaceRegion.delete({ where: { id } });
         await this.invalidateCache();
         return deleted;
+    }
+
+    async estimateShipping(params: { zip?: string; tier?: KitTier; originZip?: string }) {
+        return estimateShippingRate(params);
+    }
+
+    async estimateKitShipping(id: string, zip?: string) {
+        const kit = await this.prisma.kit.findFirst({
+            where: {
+                id,
+                sellerId: { not: null },
+                moderationStatus: "APPROVED",
+                status: { in: ["ACTIVE", "LOW_STOCK"] },
+                seller: { status: "APPROVED" },
+            },
+            select: {
+                id: true,
+                tier: true,
+                offersShipping: true,
+                offersPickup: true,
+                offersLocalDelivery: true,
+                shippingFee: true,
+                seller: { select: { postalCode: true } },
+            },
+        });
+        if (!kit) throw new NotFoundException("Marketplace kit not found");
+
+        const [eligibility, shippingEstimate] = await Promise.all([
+            this.checkZipEligibility(zip),
+            estimateShippingRate({
+                zip,
+                tier: kit.tier,
+                originZip: kit.seller?.postalCode ?? "94107",
+            }),
+        ]);
+        return { eligibility, shippingEstimate };
     }
 }

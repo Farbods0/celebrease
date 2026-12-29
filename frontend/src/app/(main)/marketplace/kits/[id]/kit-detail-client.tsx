@@ -4,9 +4,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { useMarketplaceConfig } from "@/hooks/use-marketplace-config";
 import {
     addToCart,
-    checkMarketplaceEligibility,
     FulfillmentMethod,
     getMarketplaceKitById,
+    getMarketplaceKitShippingRate,
     getMyAddress,
     KitTier,
     MarketplaceConfig,
@@ -82,7 +82,8 @@ export function MarketplaceKitDetailClient({
     const [submitting, setSubmitting] = useState(false);
 
     const effectiveZipInput = zipInput ?? address?.postalCode?.trim() ?? "";
-    const effectiveCheckedZip = checkedZip ?? address?.postalCode?.trim() ?? "";
+    const normalizedZip = effectiveZipInput.replace(/\D/g, "").slice(0, 5);
+    const effectiveCheckedZip = (checkedZip ?? address?.postalCode?.trim() ?? "").replace(/\D/g, "").slice(0, 5);
     const effectiveFulfillment: FulfillmentMethod | null =
         fulfillmentMethod ??
         (kit?.offersShipping
@@ -93,22 +94,28 @@ export function MarketplaceKitDetailClient({
                     ? "LOCAL_DELIVERY"
                     : null);
 
-    const { data: eligibility, isFetching: checkingZip } = useQuery({
-        queryKey: ["marketplace", "eligibility", effectiveCheckedZip],
-        queryFn: () => checkMarketplaceEligibility(effectiveCheckedZip),
-        enabled: effectiveCheckedZip.trim().length >= 5 && enabled,
+    const { data: shippingRateData, isFetching: checkingZip, isError: shippingRateError } = useQuery({
+        queryKey: ["marketplace", "kit-shipping-rate", kitId, normalizedZip],
+        queryFn: () => getMarketplaceKitShippingRate(kitId, normalizedZip),
+        enabled: normalizedZip.length >= 3 && enabled && Boolean(kit),
         retry: false,
     });
+
+    const eligibility = shippingRateData?.eligibility;
+    const shippingEstimate = shippingRateData?.shippingEstimate;
 
     const offeredOptions = useMemo(() => {
         if (!kit) return [];
         const opts: { method: FulfillmentMethod; label: string; desc: string; fee: number }[] = [];
         if (kit.offersShipping) {
+            const liveQuote = shippingEstimate?.valid ? shippingEstimate.recommended : null;
             opts.push({
                 method: "SHIPPING",
-                label: "Seller Shipping",
-                desc: "Shipped directly by the seller with return label instructions",
-                fee: Number(kit.shippingFee ?? 0),
+                label: liveQuote ? `Seller Shipping (${liveQuote.carrier})` : "Seller Shipping",
+                desc: liveQuote
+                    ? `${liveQuote.service} · Est. ${liveQuote.estimatedDeliveryWindow} (Zone ${shippingEstimate?.zone})`
+                    : "Shipped directly by the seller with return label instructions",
+                fee: liveQuote ? liveQuote.rate : Number(kit.shippingFee ?? 0),
             });
         }
         if (kit.offersPickup) {
@@ -129,7 +136,7 @@ export function MarketplaceKitDetailClient({
             });
         }
         return opts;
-    }, [kit]);
+    }, [kit, shippingEstimate]);
 
     if (!enabled) {
         return (
@@ -208,7 +215,7 @@ export function MarketplaceKitDetailClient({
     const scope = config?.scope ?? "LOCAL";
     const requiresRegionMatch =
         scope === "LOCAL" || effectiveFulfillment === "PICKUP" || effectiveFulfillment === "LOCAL_DELIVERY";
-    const zipChecked = effectiveCheckedZip.trim().length >= 5;
+    const zipChecked = normalizedZip.length >= 3 || effectiveCheckedZip.length >= 5;
     const zipEligible = !requiresRegionMatch || (zipChecked && eligibility?.inRegion === true);
     const outOfStock = kit.sellerStock <= 0;
 
@@ -239,6 +246,7 @@ export function MarketplaceKitDetailClient({
                 startDate,
                 endDate,
                 fulfillmentMethod: selectedOption.method,
+                destinationZip: normalizedZip.length >= 3 ? normalizedZip : undefined,
             });
             toast.success("Added to cart!");
             router.push("/cart");
@@ -436,14 +444,21 @@ export function MarketplaceKitDetailClient({
                         </div>
                     </div>
 
-                    {/* ZIP Eligibility Check */}
+                    {/* Auto-Calculating ZIP Shipping & Region Estimator */}
                     <div className="rounded-2xl border p-4 space-y-2.5 bg-white dark:bg-card" style={{ borderColor: "var(--cb-line)" }}>
-                        <label htmlFor="mk-zip" className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                            Check Delivery / Region Eligibility (ZIP)
-                        </label>
+                        <div className="flex items-center justify-between gap-2">
+                            <label htmlFor="mk-zip" className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                Destination ZIP (Auto-Calculates Shipping &amp; Pickup)
+                            </label>
+                            {checkingZip && (
+                                <span className="text-[11px] font-semibold" style={{ color: "var(--cb-purple)" }}>
+                                    Calculating…
+                                </span>
+                            )}
+                        </div>
                         {scope === "LOCAL" && config?.regions?.length ? (
                             <p className="text-xs text-muted-foreground">
-                                Currently available in: {config.regions.map((r) => r.name).join(" & ")}
+                                Local pickup regions: {config.regions.map((r) => r.name).join(" & ")}
                             </p>
                         ) : null}
                         <div className="flex gap-2">
@@ -451,40 +466,85 @@ export function MarketplaceKitDetailClient({
                                 id="mk-zip"
                                 type="text"
                                 inputMode="numeric"
-                                maxLength={10}
-                                placeholder="e.g. 94107"
+                                maxLength={5}
+                                placeholder="Enter ZIP (e.g. 94107 or 10001)"
                                 value={effectiveZipInput}
                                 onChange={(e) => {
-                                    const val = e.target.value;
-                                    setZipInput(val);
-                                    const trimmed = val.trim();
-                                    if (/^\d{5}$/.test(trimmed)) {
-                                        setCheckedZip(trimmed);
-                                    }
+                                    const digits = e.target.value.replace(/\D/g, "").slice(0, 5);
+                                    setZipInput(digits);
+                                    setCheckedZip(digits);
                                 }}
                                 className="flex-1 h-10 px-3 rounded-xl border bg-background text-sm"
                             />
-                            <button
-                                type="button"
-                                onClick={() => setCheckedZip(effectiveZipInput.trim())}
-                                disabled={effectiveZipInput.trim().length < 5 || checkingZip}
-                                className="px-4 h-10 rounded-xl text-sm font-semibold text-white disabled:opacity-50"
-                                style={{ background: "var(--cb-gradient-h)" }}
-                            >
-                                {checkingZip ? "Checking…" : "Check"}
-                            </button>
+                            {normalizedZip.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setZipInput("");
+                                        setCheckedZip("");
+                                    }}
+                                    className="px-3.5 h-10 rounded-xl border text-xs font-semibold text-muted-foreground hover:bg-muted/50"
+                                >
+                                    Clear
+                                </button>
+                            )}
                         </div>
-                        {zipChecked && eligibility && (
-                            <p className={`text-xs font-semibold ${eligibility.inRegion ? "text-emerald-600" : "text-amber-600"}`}>
-                                {eligibility.inRegion
-                                    ? `✓ Eligible in ${eligibility.regionName ?? "active region"}`
-                                    : scope === "LOCAL"
-                                        ? "✕ This ZIP is outside our currently active local regions."
-                                        : effectiveFulfillment === "SHIPPING"
-                                            ? "✓ Nationwide shipping is available for this ZIP."
-                                            : "✕ Pickup and local delivery require being in the seller's region."}
+                        {normalizedZip.length > 0 && normalizedZip.length < 3 && (
+                            <p id="mk-zip-hint" className="text-xs text-muted-foreground">
+                                Type {3 - normalizedZip.length} more digit{3 - normalizedZip.length === 1 ? "" : "s"} to auto-calculate UPS vs. FedEx rates…
                             </p>
                         )}
+                        <div aria-live="polite" className="space-y-2">
+                            {(shippingRateError || (normalizedZip.length >= 3 && shippingEstimate && !shippingEstimate.valid)) && (
+                                <p className="text-xs text-amber-600">
+                                    Unable to calculate carrier rates for this ZIP right now.
+                                </p>
+                            )}
+                            {shippingEstimate?.valid && shippingEstimate.quotes.length > 0 && (
+                                <div className="rounded-xl border p-3 space-y-2 bg-muted/20" style={{ borderColor: "var(--cb-line)" }}>
+                                    <div className="flex items-center justify-between text-xs font-semibold">
+                                        <span style={{ color: "var(--cb-purple)" }}>
+                                            Best Rate: {shippingEstimate.recommended?.service} ({shippingEstimate.recommended?.estimatedDeliveryWindow})
+                                        </span>
+                                        {shippingEstimate.savingsVsOtherCarrier > 0 && (
+                                            <span className="text-emerald-600">
+                                                Save {fmtMoney(shippingEstimate.savingsVsOtherCarrier)}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {shippingEstimate.quotes.map((q) => {
+                                            const isBest = q.carrier === shippingEstimate.recommended?.carrier;
+                                            return (
+                                                <div
+                                                    key={q.carrier}
+                                                    className={`rounded-lg border px-2.5 py-1.5 text-xs ${
+                                                        isBest ? "border-primary/50 bg-primary/5 font-semibold" : "border-border text-muted-foreground"
+                                                    }`}
+                                                >
+                                                    <div className="flex justify-between">
+                                                        <span>{q.carrier}</span>
+                                                        <span>{fmtMoney(q.rate)}</span>
+                                                    </div>
+                                                    <div className="text-[11px] opacity-80">{q.estimatedDeliveryWindow}</div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+                            {zipChecked && eligibility && (
+                                <p className={`text-xs font-semibold ${eligibility.inRegion ? "text-emerald-600" : "text-amber-600"}`}>
+                                    {eligibility.inRegion
+                                        ? `✓ Local pickup & delivery eligible in ${eligibility.regionName ?? "active region"}`
+                                        : scope === "LOCAL"
+                                            ? "✕ This ZIP is outside our currently active local regions."
+                                            : effectiveFulfillment === "SHIPPING"
+                                                ? "✓ Nationwide shipping available to this ZIP."
+                                                : "✕ Pickup and local delivery require being in the seller's region. Select Seller Shipping above."}
+                                </p>
+                            )}
+                        </div>
                     </div>
 
                     {/* Price Breakdown */}

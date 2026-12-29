@@ -19,3 +19,12 @@
   4. **Admin Mobile/Tablet Nav & Sign-Out:** Add a `≤1100px` mobile/tablet drawer trigger in `Topbar` rendering `Sidebar` as a sibling `position: fixed` `role="dialog" aria-modal="true"` (outside `.topbar` to avoid `backdrop-filter` containing block), wire `Topbar` search to a `NAV_GROUPS` quick-jumper, and scope `auth.signOut()` to an explicit button.
   5. **Admin Dashboard Honesty & Contrast:** Remove the dead `7 days / 30 days / YTD` toggle and hardcoded forecast/seasonality numbers, darken `--ink-soft` to `#6E5F82`, and add `:focus-visible` rings in `celebrease-admin.css`.
   6. **Admin Error Recovery:** Add `role="alert"`, `<Link to="/">Back to Dashboard</Link>`, and collapsible `<details>` with safe `try/catch` clipboard copy in `error-comp.tsx`.
+
+
+## 2026-12-29 — Auto-Calculating ZIP Shipping Estimator & Carrier Platform
+- **Decision:** Use a single unified shipping aggregator (`Shippo` when `SHIPPO_API_KEY` is configured, with a deterministic Zone 2–8 UPS Ground vs. FedEx Home Delivery rate & transit estimator fallback) that **automatically selects the cheapest carrier** on the backend rather than asking customers to manually choose between UPS and FedEx.
+- **Rationale:**
+  - Customers only need transparent arrival ETAs and the best shipping price without carrier-choice friction.
+  - Operations / sellers manage one unified multi-carrier platform (e.g., Shippo/EasyPost) instead of maintaining separate carrier integrations or honoring suboptimal manual carrier selections.
+  - Non-marketplace CeleBrease Original kits display `Included (Free both ways)` with carrier ETA & rate value so there is zero contradiction with `"Free shipping both ways"`.
+  - Replaced `Add to Cart, $XX` with `Add to Cart · $XX` in `holiday-details.tsx` for visual consistency with marketplace kits.

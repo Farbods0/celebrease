@@ -59,6 +59,7 @@ export type AddToCartPayload = {
     endDate: string;
     addOns?: { addOnId: string; qty?: number }[];
     fulfillmentMethod?: FulfillmentMethod;
+    destinationZip?: string;
 };
 
 

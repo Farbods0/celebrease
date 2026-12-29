@@ -2,7 +2,9 @@ import { CreateKitDto } from "@/kits/dto/create-kit.dto";
 import { AddKitItemDto, AddKitPreviewItemDto, ReorderKitPreviewItemsDto } from "@/kits/dto/kit-item.dto";
 import { UpdateKitDto } from "@/kits/dto/update-kit.dto";
 import { KitsService } from "@/kits/kits.service";
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
+import { KitTier } from "@/generated/prisma/enums";
+import { estimateShippingRate } from "@/marketplace/shipping-estimator";
+import { BadRequestException, Body, Controller, Delete, Get, Header, Param, Patch, Post, Query } from "@nestjs/common";
 import { AllowAnonymous, Roles } from "@thallesp/nestjs-better-auth";
 
 @Controller("kits")
@@ -13,6 +15,16 @@ export class KitsController {
     @AllowAnonymous()
     list(@Query("holidayId") holidayId?: string) {
         return this.kitsService.list(holidayId);
+    }
+
+    @Get("shipping-rate")
+    @AllowAnonymous()
+    @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=120")
+    estimateShipping(@Query("zip") zip?: string, @Query("tier") tier?: KitTier) {
+        if (tier !== undefined && !Object.values(KitTier).includes(tier)) {
+            throw new BadRequestException("Invalid kit tier");
+        }
+        return estimateShippingRate({ zip, tier, originZip: "94107" });
     }
 
     @Get("admin")

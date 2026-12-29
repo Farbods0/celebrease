@@ -1,0 +1,166 @@
+# CeleBrease Full-Stack Audit Matrix
+
+**Branch:** `audit/full-regression-perf-ui`  
+**Last Updated:** 2026-12-29  
+
+---
+
+## 1. Baseline Build, Lint, Typecheck & Test Status (Phase 0)
+
+| Package | Build | Typecheck (`tsc --noEmit`) | Lint (`eslint`) | Tests | Bundle Size (Raw) |
+|---|---|---|---|---|---|
+| **Backend** (`backend/`) | PASS (`nest build`) | PASS (0 errors) | FAIL (3 errors in `common.module.ts`, `plans.service.ts`) | None configured | N/A |
+| **Frontend** (`frontend/`) | PASS (`next build`, 58 static/SSG/dynamic routes) | PASS (0 errors) | FAIL (`eslint`: 11,216 problems due to `.netlify/` not ignored; `eslint src`: 35 errors, 51 warnings) | Playwright: 3/3 passed (`tests/app.spec.ts`) | 56 JS chunks: 2,847,838 B (~2.72 MB) |
+| **Admin** (`admin/`) | PASS (`vite build`, 2,291 modules) | FAIL (20 errors: unused `baseURL`, `error-comp.tsx`, `settings.tsx`) | FAIL (212 problems: 210 errors, 2 warnings) | Vitest: FAIL (no test files found) | 75 JS chunks: 1,210,039 B (~1.15 MB); 1 CSS: 113,523 B (19.32 kB gzip) |
+
+---
+
+## 2. Baseline Core Web Vitals & API Latencies (Local Stack: `4000` / `4003` / `5000`)
+
+| Surface / Route | HTTP | TTFB (ms) | FCP (ms) | LCP (ms) | CLS | Console / Page Errors | Failed Req |
+|---|---|---|---|---|---|---|---|
+| Consumer Home (`/`) | 200 | 26 | 184 | 184 | 0.0000 | 0 / 0 | 0 |
+| Shop Kits (`/shop-kits`) | 200 | 3 | 64 | 212 | **0.4417** | 0 / 0 | 0 |
+| Shop Kit Detail (`/shop-kits/christmas`) | 200 | 3 | 68 | 392 | **0.1288** | 0 / 0 | 0 |
+| Marketplace (`/marketplace`) | 200 | 7 | 68 | 68 | 0.0012 | 0 / 0 | 0 |
+| Subscription (`/subscription`) | 200 | 3 | 136 | 136 | 0.0031 | 0 / 0 | 0 |
+| How It Works (`/how-it-works`) | 200 | 3 | 104 | 104 | 0.0000 | 0 / 0 | 0 |
+| Sell Landing (`/sell`) | 200 | 7 | 68 | 68 | 0.0012 | 0 / 0 | 0 |
+| Sign In (`/signin`) | 200 | 3 | 144 | 144 | 0.0388 | 0 / 0 | 0 |
+| Sign Up (`/signup`) | 200 | 3 | 108 | 108 | 0.0000 | 0 / 0 | 0 |
+| Admin Sign In (`http://localhost:4003/signin`) | 200 | 5 | 144 | 144 | 0.0002 | 0 / 0 | 0 |
+
+### Baseline Multi-Viewport CWV (Tablet `768×1024` & Mobile `390×844`)
+| Viewport | Route | FCP (ms) | LCP (ms) | CLS | Horizontal Overflow |
+|---|---|---|---|---|---|
+| Tablet (`768×1024`) | `/` | 168 | 168 | 0.0001 | No |
+| Tablet (`768×1024`) | `/shop-kits` | 76 | 196 | **0.6035** | No |
+| Tablet (`768×1024`) | `/shop-kits/christmas` | 56 | 384 | **0.2695** | No |
+| Tablet (`768×1024`) | `/marketplace` | 72 | 72 | 0.0000 | No |
+| Tablet (`768×1024`) | Admin `/signin` | 136 | 136 | 0.0001 | No |
+| Mobile (`390×844`) | `/` | 116 | 116 | 0.0002 | No |
+| Mobile (`390×844`) | `/shop-kits` | 56 | 56 | **0.4569** | No |
+| Mobile (`390×844`) | `/shop-kits/christmas` | 96 | 96 | 0.0000 | No |
+| Mobile (`390×844`) | `/marketplace` | 64 | 64 | 0.0000 | No |
+| Mobile (`390×844`) | Admin `/signin` | 120 | 120 | 0.0002 | No |
+
+> **Verified CLS Root Cause (Phase 0):** `useMarketplaceConfig()` in `holiday-grid.tsx` and `holiday-details.tsx` defaults `enabled: false` on SSR/initial render and dynamically injects filter bars/badges above the fold after fetching `/api/v1/marketplace/config`, plus `<Suspense fallback={<div>Loading...</div>}>` height mismatch in `HolidayGrid`. Targeted for Phase 2/3 fix.
+
+### Baseline Public API Latencies (`http://localhost:5000`)
+| Endpoint | Status | Latency (ms) | Notes |
+|---|---|---|---|
+| `GET /api/v1/holidays` | 200 | 14 | Cached |
+| `GET /api/v1/plan` | 200 | 2 | Cached |
+| `GET /api/v1/marketplace/kits` | 200 | **489** | Uncached heavy query |
+| `GET /api/v1/marketplace/config` | 200 | 1 | Cached |
+| `GET /api/v1/settings/public` | 200 | **353** | Uncached DB query |
+| `GET /api/v1/review/active` | 200 | 72 | Uncached |
+
+---
+
+## 3. Complete Route, Modal & Flow Inventory
+
+### A. Consumer & Auth Surface (`frontend/src/app`)
+
+**Global Chrome & Shared Surfaces:**
+- `Navbar` + Mobile Navigation Drawer (`frontend/src/components/main/navbar.tsx` — focus-trap claim in `accessibility/page.tsx` to be audited)
+- `Footer` (`frontend/src/components/main/footer.tsx`), `CallToAction` (`frontend/src/components/main/call-to-action.tsx`), `StagingRibbon` (`frontend/src/components/main/staging-ribbon.tsx`), `NavigationProgressBar` (`frontend/src/components/main/navigation-progress-bar.tsx`)
+
+| Route | File | Auth / Role | Key Modals / Components | Phase 1 E2E Status | Phase 3 UI Status |
+|---|---|---|---|---|---|
+| `/` | `(main)/page.tsx` | Public | Hero, Holiday Carousel, Reviews, Newsletter | PASS (smoke) | Pending |
+| `/shop-kits` | `(main)/shop-kits/page.tsx` | Public | `CatalogFilter`, `HolidayFilter`, `HolidayGrid` | PASS (smoke) | Pending (CLS 0.4417) |
+| `/shop-kits/[slug]` | `(main)/shop-kits/[slug]/page.tsx` | Public | `HolidayDetails`, tier/addon selection, `AddOn Quick View` Dialog (`quickViewId`), `LocalSellersSection` | Pending full flow | Pending (CLS 0.1288) |
+| `/marketplace` | `(main)/marketplace/page.tsx` | Public | `MarketplaceBrowseClient`, `MarketplaceGate` | Pending full flow | Pending |
+| `/marketplace/kits/[id]` | `(main)/marketplace/kits/[id]/page.tsx` | Public | `KitDetailClient` | Pending full flow | Pending |
+| `/shop/[slug]` | `(main)/shop/[slug]/page.tsx` | Public | `ShopClient` (seller storefront) | Pending full flow | Pending |
+| `/subscription` | `(main)/subscription/page.tsx` | Public | `PlansGrid`, FAQ Accordion | PASS (smoke) | Pending |
+| `/how-it-works` | `(main)/how-it-works/page.tsx` | Public | `HowItWorksClient` | Pending full flow | Pending |
+| `/sell` | `(main)/sell/page.tsx` | Public | Seller landing CTA | Pending full flow | Pending |
+| `/about` | `(main)/about/page.tsx` | Public | Static info | Pending | Pending |
+| `/accessibility` | `(main)/accessibility/page.tsx` | Public | Static info | Pending | Pending |
+| `/contact` | `(main)/contact/page.tsx` | Public | `ContactForm` | Pending | Pending |
+| `/faqs` | `(main)/faqs/page.tsx` | Public | `FaqsClient`, `FaqAccordion` | Pending | Pending |
+| `/privacy` | `(main)/privacy/page.tsx` | Public | Legal | Pending | Pending |
+| `/rental-agreement` | `(main)/rental-agreement/page.tsx` | Public | Legal | Pending | Pending |
+| `/return-policy` | `(main)/return-policy/page.tsx` | Public | Legal | Pending | Pending |
+| `/returns-policy` | `(main)/returns-policy/route.ts` | Public | Redirect route | Pending | N/A |
+| `/terms` | `(main)/terms/page.tsx` | Public | Legal | Pending | Pending |
+| `/signin` | `(auth)/signin/page.tsx` | Guest | `SigninForm` | Pending full flow | Pending |
+| `/signup` | `(auth)/signup/page.tsx` | Guest | `SignupForm` | Pending full flow | Pending |
+| `/forgot-password` | `(auth)/forgot-password/page.tsx` | Guest | `ForgotPasswordForm` | Pending | Pending |
+| `/reset-password` | `(auth)/reset-password/page.tsx` | Guest | `ResetPasswordForm` | Pending | Pending |
+| `/verification` | `(auth)/verification/page.tsx` | Guest/Auth | `VerificationForm`, `input-otp` | Pending | Pending |
+| `/account` | `(protected)/account/page.tsx` | Consumer | `AccountClient`, `ActiveRentals`, `RecentRentals`, `AddressDialog`, `PaymentCard`, `SubscriptionCard` | Pending | Pending |
+| `/account/subscription` | `(protected)/account/subscription/page.tsx` | Consumer | Subscription management & holiday slots | Pending | Pending |
+| `/cart` | `(protected)/cart/page.tsx` | Consumer | `CartPageClient`, `CartDetails`, `YouMightAlsoLove` | Pending | Pending |
+| `/checkout` | `(protected)/checkout/page.tsx` | Consumer | `CheckoutClient`, `CheckoutDetails`, `CheckoutProgress` | Pending | Pending |
+| `/checkout/success` | `(protected)/checkout/success/page.tsx` | Consumer | `SuccessClient` | Pending | Pending |
+| `/checkout/cancel` | `(protected)/checkout/cancel/page.tsx` | Consumer | `CancelClient` | Pending | Pending |
+| `/order-confirmation` | `(protected)/order-confirmation/page.tsx` | Consumer | Order confirmation | Pending | Pending |
+| `/wishlist` | `(protected)/wishlist/page.tsx` | Consumer | `WishlistGrid` | Pending | Pending |
+| `/api/revalidate` | `api/revalidate/route.ts` | Internal | On-demand ISR revalidation | Pending | N/A |
+| `/robots.txt`, `/sitemap.xml` | `robots.ts`, `sitemap.ts` | Public | SEO metadata | Pending | N/A |
+
+### B. Seller Surface (`frontend/src/app/(protected)/sell`)
+
+| Route | File | Auth / Role | Key Modals / Components | Phase 1 E2E Status | Phase 3 UI Status |
+|---|---|---|---|---|---|
+| `/sell/apply` | `(protected)/sell/apply/page.tsx` | Authenticated | Seller onboarding application form | Pending | Pending |
+| `/sell/dashboard` | `(protected)/sell/dashboard/page.tsx` | Seller | Listings, Orders, Payouts, `Mark Order as Shipped` Dialog (`shipOrder`), `Inspect Returned Kit` Dialog (`inspectOrder`) | Pending | Pending |
+| `/sell/listings/new` | `(protected)/sell/listings/new/page.tsx` | Seller | `ListingForm` | Pending | Pending |
+| `/sell/listings/[id]` | `(protected)/sell/listings/[id]/page.tsx` | Seller | `ListingForm` (edit) | Pending | Pending |
+
+### C. Admin Portal Surface (`admin/src/routes`)
+
+| Route | File | Auth / Role | Key Modals / Components | Phase 1 E2E Status | Phase 3 UI Status |
+|---|---|---|---|---|---|
+| `/signin` | `__auth/signin.tsx` | Guest | Admin login | Pending | Pending |
+| `/forgot-password` | `__auth/forgot-password.tsx` | Guest | Password reset request | Pending | Pending |
+| `/reset-password` | `__auth/reset-password.tsx` | Guest | Password reset | Pending | Pending |
+| `/verification` | `__auth/verification.tsx` | Guest | Email verification | Pending | Pending |
+| `/` | `__main/index.tsx` | Admin/Superadmin | `StatCard`, `RevenueCard`, `RevenueTrendsChart`, `HolidayDistributionChart` | Pending | Pending |
+| `/holidays` | `__main/holidays.tsx` | Admin/Superadmin | `HolidayTable`, `HolidayCard`, `HolidayForm`, Delete `AlertDialog` | Pending | Pending |
+| `/kits` | `__main/kits.tsx` | Admin/Superadmin | `KitsContent`, `KitsForm`, `KitsSidebar`, `KitsAddItemDialog`, `KitsItemTable`, `KitsAddonTable`, `KitsPreviewItems`, Delete `AlertDialog` | Pending | Pending |
+| `/inventory` | `__main/inventory.tsx` | Admin/Superadmin | `InventoryTable`, `InventoryCard`, `InventoryFilters`, `InventoryForm`, `InventoryView` (`Sheet` drawer), `StockAdjustForm` | Pending | Pending |
+| `/addons` | `__main/addons.tsx` | Admin/Superadmin | `AddonTable`, `AddonCard`, `AddonForm` | Pending | Pending |
+| `/orders` | `__main/orders.tsx` | Admin/Superadmin | `OrderTable`, `OrderCard`, `OrderView` | Pending | Pending |
+| `/returns` | `__main/returns.tsx` | Admin/Superadmin | `ReturnTable`, `ReturnCard`, `ReturnView` | Pending | Pending |
+| `/plans` | `__main/plans.tsx` | Admin/Superadmin | `PlanTable`, `PlanCard`, `PlanForm` | Pending | Pending |
+| `/subscriptions` | `__main/subscriptions.tsx` | Admin/Superadmin | `SubscriptionTable`, `SubscriptionCard`, `SubscriptionView` | Pending | Pending |
+| `/customers` | `__main/customers.tsx` | Admin/Superadmin | `CustomerTable`, `CustomerCard`, `CustomerView` | Pending | Pending |
+| `/users` | `__main/users.tsx` | Admin/Superadmin | `UserTable`, `UserCard`, `UserForm` | Pending | Pending |
+| `/reviews` | `__main/reviews.tsx` | Admin/Superadmin | `ReviewTable`, `ReviewCard`, `ReviewForm` | Pending | Pending |
+| `/settings` | `__main/settings.tsx` | Admin/Superadmin | Site settings, SMTP, Marketplace settings | Pending | Pending |
+| `/marketplace/listings` | `__main/marketplace/listings.tsx` | Admin/Superadmin | Marketplace listing moderation, `Reject listing` `Dialog` | Pending | Pending |
+| `/marketplace/sellers` | `__main/marketplace/sellers.tsx` | Admin/Superadmin | Seller approval/management, Seller Detail `Sheet` drawer, `Approve` `AlertDialog`, `Suspend`/`Reject` `Dialog`s | Pending | Pending |
+| `/marketplace/payouts` | `__main/marketplace/payouts.tsx` | Admin/Superadmin | Seller payout management, `Release payout now?` `AlertDialog` | Pending | Pending |
+| `/marketplace/settings` | `__main/marketplace/settings.tsx` | Admin/Superadmin | Regions, pricing bands, commission, `Add / Edit Region` `Dialog`, `Delete region?` `AlertDialog`, Master Toggle `AlertDialog`, Scope Confirm `AlertDialog` | Pending | Pending |
+
+### D. Backend API Controllers & Background Jobs (`backend/src`)
+
+| Module / Controller | Base Path | Auth / RBAC | Notes |
+|---|---|---|---|
+| `AppController` | `/api/v1` | Public | Health check |
+| `AuthModule` (BetterAuth) | `/api/auth/*` | Public/Session | Email/password, Google OAuth, verification, password reset |
+| `HolidaysController` | `/api/v1/holidays` | Mixed (`@AllowAnonymous` GET, Admin CUD, User love/wishlist) | Cached |
+| `KitsController` | `/api/v1/kits` | Mixed (`@AllowAnonymous` GET, Admin CUD) | Kit items & preview items |
+| `InventoryController` | `/api/v1/inventory` | Admin | Stock adjust |
+| `AddOnsController` | `/api/v1/addons` | Mixed | Holiday addons |
+| `PlansController` | `/api/v1/plan` | Mixed | Subscription plans |
+| `SubscriptionsController` | `/api/v1/subscription` | User / Admin | Checkout, slots, admin status |
+| `StripeWebhookController` | `/api/v1/stripe/webhook` | Stripe Signature | Payment & subscription webhooks |
+| `CartController` | `/api/v1/cart` | User | Cart items & addons |
+| `OrdersController` | `/api/v1/order` | User / Admin | Checkout, cancel, retry, return, inspect, complete |
+| `AddressesController` | `/api/v1/address` | User | User shipping address |
+| `UsersController` | `/api/v1/user` | Admin | Customer & user management |
+| `DashboardController` | `/api/v1/dashboard` | Admin | Analytics & trends |
+| `ReviewsController` | `/api/v1/review` | Mixed (`active` public, CRUD Admin) | Customer reviews |
+| `SettingsController` | `/api/v1/settings` | Mixed (`public` anonymous, CRUD Admin) | Site & Stripe status |
+| `UploadController` | `/api/v1/upload` | Authenticated | Image upload/delete (`/uploads`) |
+| `MarketplaceController` | `/api/v1/marketplace` | Public | Config, zip eligibility, kits, seller storefront |
+| `AdminMarketplaceController` | `/api/v1/admin/marketplace` | Admin | Sellers, listings, payouts, regions, pricing bands |
+| `SellerController` | `/api/v1/seller` | Seller / User | Apply, onboarding, listings, orders, inspect, payouts |
+| `ContactController` | `/api/v1/contact` | Public | Contact form submission |
+| `NewsletterController` | `/api/v1/newsletter` | Public | Newsletter subscribe |
+| `PayoutService` (Cron) | `@Cron(EVERY_HOUR)` | Background Job | `backend/src/marketplace/payout.service.ts` |

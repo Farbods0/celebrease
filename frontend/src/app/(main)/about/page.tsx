@@ -24,6 +24,11 @@ function pick(holidays: ApiHoliday[], hint: string, _fallbackIdx: number, defaul
         "independence day": "/uploads/holidays/independence-day.jpg",
         "fourth of july": "/uploads/holidays/independence-day.jpg",
         "st. patrick": "/uploads/holidays/st-patricks-day.jpg",
+        "dia de los muertos": "/uploads/holidays/dia-de-los-muertos.jpg",
+        "dia": "/uploads/holidays/dia-de-los-muertos.jpg",
+        "cinco de mayo": "/uploads/holidays/cinco-de-mayo.jpg",
+        "lunar new year": "/uploads/holidays/lunar-new-year.jpg",
+        "graduation": "/uploads/holidays/graduations.jpg",
     };
     const mappedImage = Object.keys(fallbackImages).find((k) => hintLower.includes(k));
     const name = defaultName || hint.charAt(0).toUpperCase() + hint.slice(1);

@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { trackBeginCheckout } from "@/lib/analytics";
 import { type ApiPlan, type ApiSubscription, createSubscriptionCheckout, getMySubscription } from "@/lib/api";
 import { auth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -83,6 +84,25 @@ export default function PlansGrid({ plans, settings }: PlansGridProps) {
                 billingCycle: cycle === "Yearly" ? "YEARLY" : "MONTHLY",
             });
             if (!url) throw new Error("Stripe did not return a redirect URL");
+            const selectedPlan = plans.find((p) => p.id === planId);
+            if (selectedPlan) {
+                const { amount } = priceFor(selectedPlan, cycle, discountPercent);
+                trackBeginCheckout({
+                    value: amount,
+                    items: [
+                        {
+                            item_id: selectedPlan.id,
+                            item_name: selectedPlan.name,
+                            item_category: "Subscription",
+                            item_variant: cycle,
+                            item_brand: "CeleBrease",
+                            price: amount,
+                            quantity: 1,
+                        },
+                    ],
+                    extra: { billing_cycle: cycle },
+                });
+            }
             window.location.href = url;
         } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not start checkout");

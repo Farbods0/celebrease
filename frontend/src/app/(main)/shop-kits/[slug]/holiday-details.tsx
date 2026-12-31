@@ -17,6 +17,7 @@ import {
 } from "@/lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { auth } from "@/lib/auth";
+import { trackAddToCart, trackViewItem, trackWishlistAdd } from "@/lib/analytics";
 import { useLovesStore } from "@/lib/loves-store";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -109,10 +110,37 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
         }
     }, [session?.user]);
 
+    useEffect(() => {
+        const kit = defaultKit;
+        if (!kit) return;
+        trackViewItem({
+            value: Number(kit.price30Day),
+            item: {
+                item_id: kit.id,
+                item_name: `${holiday.name} ${TIER_LABEL[kit.tier]} Kit`,
+                item_category: holiday.category,
+                item_category2: holiday.name,
+                item_variant: kit.tier,
+                item_brand: "CeleBrease",
+                price: Number(kit.price30Day),
+            },
+            extra: { source_type: "celebrease" },
+        });
+        // Fire once per holiday page view
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [holiday.id]);
+
     const onToggleLove = () => {
         if (!session?.user) {
             router.push("/signin");
             return;
+        }
+        if (!loved) {
+            trackWishlistAdd({
+                holidayId: holiday.id,
+                holidayName: holiday.name,
+                category: holiday.category,
+            });
         }
         toggleLove(holiday.id);
     };
@@ -185,6 +213,23 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
                 // Assign to first pending slot
                 const slotToAssign = pendingSlots[0];
                 await assignMyHolidaySlot(slotToAssign.id, holiday.id);
+                trackAddToCart({
+                    value: currentPrice + addonTotal,
+                    item: {
+                        item_id: selectedKit.id,
+                        item_name: `${holiday.name} ${TIER_LABEL[selectedKit.tier]} Kit`,
+                        item_category: holiday.category,
+                        item_category2: holiday.name,
+                        item_variant: selectedKit.tier,
+                        item_brand: "CeleBrease",
+                        price: currentPrice + addonTotal,
+                    },
+                    extra: {
+                        duration_days: duration,
+                        source_type: "subscription_slot",
+                        addons_count: selectedAddons.size,
+                    },
+                });
                 toast.success(`Assigned to your subscription (Slot ${slotToAssign.slotNumber})!`);
                 router.push("/account/subscription");
             } else {
@@ -196,6 +241,23 @@ export function HolidayDetails({ holiday, kits, addOns = [], initialSellerKits }
                     startDate,
                     endDate,
                     addOns: [...selectedAddons].map((addOnId) => ({ addOnId, qty: 1 })),
+                });
+                trackAddToCart({
+                    value: currentPrice + addonTotal,
+                    item: {
+                        item_id: selectedKit.id,
+                        item_name: `${holiday.name} ${TIER_LABEL[selectedKit.tier]} Kit`,
+                        item_category: holiday.category,
+                        item_category2: holiday.name,
+                        item_variant: selectedKit.tier,
+                        item_brand: "CeleBrease",
+                        price: currentPrice + addonTotal,
+                    },
+                    extra: {
+                        duration_days: duration,
+                        source_type: "celebrease",
+                        addons_count: selectedAddons.size,
+                    },
                 });
                 toast.success("Added to cart!");
                 router.push("/cart");

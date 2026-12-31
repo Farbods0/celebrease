@@ -2,11 +2,13 @@
 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { trackViewCart } from "@/lib/analytics";
 import { getMyCarts, getMySubscription } from "@/lib/api";
 import { ShoppingBag01Icon, Tick } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useEffect } from "react";
 import CartDetails from "./cart-details";
 import YouMightAlsoLove from "./you-might-also-love";
 
@@ -22,6 +24,24 @@ export default function CartPageClient() {
     });
 
     const isActiveSubscriber = subscription?.status === "ACTIVE";
+
+    useEffect(() => {
+        if (!data?.items.length) return;
+        const items = data.items.map((c) => {
+            const price = Number(c.rentalFee ?? 0) + Number(c.extendedFee ?? 0) + Number(c.addOnsFee ?? 0);
+            return {
+                item_id: c.kit.id,
+                item_name: `${c.holiday.name} ${c.kit.tier} Kit`,
+                item_category: c.holiday.category,
+                item_category2: c.holiday.name,
+                item_variant: c.kit.tier,
+                price,
+                quantity: 1,
+            };
+        });
+        const value = items.reduce((sum, item) => sum + (item.price ?? 0), 0);
+        trackViewCart({ items, value });
+    }, [data?.items]);
 
     if (isLoading) {
         return (

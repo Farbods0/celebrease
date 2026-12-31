@@ -1,6 +1,9 @@
 "use client";
 
+import { trackPurchase } from "@/lib/analytics";
+import { listMyOrders } from "@/lib/api";
 import Link from "next/link";
+import { useEffect } from "react";
 
 const timeline = [
     { state: "done",     label: "Payment Confirmed",        sub: "Today" },
@@ -31,6 +34,51 @@ const infoCards = [
 ];
 
 export default function CheckoutSuccessClient() {
+    useEffect(() => {
+        let cancelled = false;
+        listMyOrders({ filter: "recent", limit: 3 })
+            .then((res) => {
+                if (cancelled) return;
+                const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+                const recentPaid = res.items.find(
+                    (o) =>
+                        o.paymentStatus === "PAID" &&
+                        new Date(o.createdAt).getTime() >= cutoff,
+                );
+                if (!recentPaid) return;
+                trackPurchase({
+                    transactionId: recentPaid.orderNumber || recentPaid.id,
+                    value: Number(recentPaid.total),
+                    tax: Number(recentPaid.tax ?? 0),
+                    shipping: Number(recentPaid.shippingFee ?? 0),
+                    items: [
+                        {
+                            item_id: recentPaid.kit.id,
+                            item_name: `${recentPaid.holiday.name} ${recentPaid.kit.tier} Kit`,
+                            item_category: recentPaid.holiday.category,
+                            item_category2: recentPaid.holiday.name,
+                            item_variant: recentPaid.kit.tier,
+                            price: Number(recentPaid.rentalFee ?? 0) + Number(recentPaid.extendedFee ?? 0),
+                            quantity: 1,
+                        },
+                        ...recentPaid.addOns.map((a) => ({
+                            item_id: a.addOn.id,
+                            item_name: a.addOn.name,
+                            item_category: "Add-On",
+                            price: Number(a.price ?? 0),
+                            quantity: a.qty,
+                        })),
+                    ],
+                });
+            })
+            .catch(() => {
+                // Non-blocking: analytics must never disrupt confirmation UI
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
     return (
         <div className="cb">
             <style>{`

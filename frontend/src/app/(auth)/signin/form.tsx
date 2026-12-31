@@ -1,6 +1,7 @@
 "use client";
 
 import { useAppForm } from "@/components/form/form-context";
+import { trackLogin } from "@/lib/analytics";
 import { auth } from "@/lib/auth";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -49,6 +50,7 @@ export function SigninForm() {
                             toast.error("Admins must use the admin portal.");
                             router.push("/signin");
                         } else {
+                            trackLogin("email");
                             window.location.href = redirectTo ?? "/account";
                         }
                     },

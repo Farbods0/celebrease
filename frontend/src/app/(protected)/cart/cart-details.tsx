@@ -1,6 +1,7 @@
 "use client";
 
 import { Checkbox } from "@/components/ui/checkbox";
+import { trackRemoveFromCart } from "@/lib/analytics";
 import { ApiCart, ApiSubscription, baseURL, FulfillmentMethod, KitTier, removeFromCart } from "@/lib/api";
 import { resolveImageUrl } from "@/lib/api/base";
 import Link from "next/link";
@@ -306,10 +307,25 @@ export default function CartDetails({ carts: initialCarts, subscription }: { car
 
     const handleRemove = async (cartId: string) => {
         const previous = carts;
+        const target = previous.find((c) => c.id === cartId);
         setRemovingId(cartId);
         setCarts((prev) => prev.filter((c) => c.id !== cartId));
         try {
             await removeFromCart(cartId);
+            if (target) {
+                const price = Number(target.rentalFee ?? 0) + Number(target.extendedFee ?? 0) + Number(target.addOnsFee ?? 0);
+                trackRemoveFromCart({
+                    value: price,
+                    item: {
+                        item_id: target.kit.id,
+                        item_name: `${target.holiday.name} ${target.kit.tier} Kit`,
+                        item_category: target.holiday.category,
+                        item_category2: target.holiday.name,
+                        item_variant: target.kit.tier,
+                        price,
+                    },
+                });
+            }
         } catch (e) {
             setCarts(previous);
             toast.error(e instanceof Error ? e.message : "Failed to remove item");

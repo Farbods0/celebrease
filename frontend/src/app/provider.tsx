@@ -1,8 +1,10 @@
 "use client";
 
+import { setAnalyticsUser } from "@/lib/analytics";
+import { auth } from "@/lib/auth";
 import type { MarketplaceConfig } from "@/lib/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export default function Provider({
     children,
@@ -24,6 +26,11 @@ export default function Provider({
         }
         return client;
     });
+
+    const { data: session } = auth.useSession();
+    useEffect(() => {
+        setAnalyticsUser(session?.user?.id ?? null);
+    }, [session?.user?.id]);
 
     return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
 }

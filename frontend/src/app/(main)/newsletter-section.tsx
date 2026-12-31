@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { trackNewsletterSignup } from "@/lib/analytics";
 import { useState } from "react";
 
 type EmailState = "idle" | "success" | "error";
@@ -17,6 +18,7 @@ export function NewsletterSection() {
             return;
         }
         // TODO: wire to POST /api/newsletter/subscribe
+        trackNewsletterSignup();
         setEmailState("success");
     };
 

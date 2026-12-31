@@ -13,11 +13,12 @@ import {
     MarketplaceKit,
 } from "@/lib/api";
 import { resolveImageUrl } from "@/lib/api/base";
+import { trackAddToCart, trackViewItem } from "@/lib/analytics";
 import { auth } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 const TIER_LABEL: Record<KitTier, string> = {
@@ -65,6 +66,24 @@ export function MarketplaceKitDetailClient({
         staleTime: 30 * 1000,
         enabled: !!kitId && enabled,
     });
+
+    useEffect(() => {
+        if (!kit) return;
+        const price = Number(kit.price30Day);
+        trackViewItem({
+            value: price,
+            item: {
+                item_id: kit.id,
+                item_name: kit.title || `${kit.holiday?.name ?? "Holiday"} ${TIER_LABEL[kit.tier]} Kit`,
+                item_category: kit.holiday?.category ?? "Marketplace",
+                item_category2: kit.holiday?.name,
+                item_variant: kit.tier,
+                item_brand: kit.seller?.displayName || "Marketplace Seller",
+                price,
+            },
+            extra: { source_type: "marketplace_seller" },
+        });
+    }, [kit?.id]);
 
     const { data: address } = useQuery({
         queryKey: ["address"],
@@ -247,6 +266,23 @@ export function MarketplaceKitDetailClient({
                 endDate,
                 fulfillmentMethod: selectedOption.method,
                 destinationZip: normalizedZip.length >= 3 ? normalizedZip : undefined,
+            });
+            trackAddToCart({
+                value: rentalFee,
+                item: {
+                    item_id: kit.id,
+                    item_name: title,
+                    item_category: kit.holiday?.category ?? "Marketplace",
+                    item_category2: kit.holiday?.name,
+                    item_variant: kit.tier,
+                    item_brand: kit.seller?.displayName || "Marketplace Seller",
+                    price: rentalFee,
+                },
+                extra: {
+                    duration_days: duration,
+                    fulfillment_method: selectedOption.method,
+                    source_type: "marketplace_seller",
+                },
             });
             toast.success("Added to cart!");
             router.push("/cart");

@@ -4,6 +4,7 @@ import { useAppForm } from "@/components/form/form-context";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
+import { trackBeginCheckout } from "@/lib/analytics";
 import {
     ApiAddress,
     ApiCart,
@@ -107,6 +108,23 @@ export default function CheckoutDetails({
                 });
 
                 if (res.url) {
+                    const items = (carts ?? []).map((c) => ({
+                        item_id: c.kit.id,
+                        item_name: `${c.holiday.name} ${c.kit.tier} Kit`,
+                        item_category: c.holiday.category,
+                        item_category2: c.holiday.name,
+                        item_variant: c.kit.tier,
+                        price: Number(c.rentalFee ?? 0) + Number(c.extendedFee ?? 0) + Number(c.addOnsFee ?? 0),
+                        quantity: 1,
+                    }));
+                    trackBeginCheckout({
+                        items,
+                        value: dueToday,
+                        extra: {
+                            delivery_option: deliveryType,
+                            has_subscription: Boolean(subscription),
+                        },
+                    });
                     window.location.href = res.url;
                 }
             } catch (error: any) {

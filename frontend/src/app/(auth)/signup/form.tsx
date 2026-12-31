@@ -2,6 +2,7 @@
 
 import { useAppForm } from "@/components/form/form-context";
 import { Checkbox } from "@/components/ui/checkbox";
+import { trackSignUp } from "@/lib/analytics";
 import { auth } from "@/lib/auth";
 import Link from "next/link";
 import Image from "next/image";
@@ -138,6 +139,7 @@ export function SignupForm() {
                 },
                 {
                     onSuccess: () => {
+                        trackSignUp("email");
                         toast.success("Verification link sent to your email!");
                         const params = new URLSearchParams({ user: value.email, type: "signup" });
                         if (redirectTo) {

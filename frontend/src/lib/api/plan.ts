@@ -72,7 +72,8 @@ export async function getMySubscription(): Promise<ApiSubscription | null> {
     if (!res.ok) {
         throw new Error(await readError(res, "Failed to get subscription"));
     }
-    return res.json();
+    const text = await res.text();
+    return text ? (JSON.parse(text) as ApiSubscription) : null;
 }
 
 export async function createSubscriptionCheckout(args: { planId: string; billingCycle: BillingCycle }): Promise<{ url: string }> {

@@ -24,8 +24,18 @@ type GtagFn = (
 
 function getGtag(): GtagFn | null {
     if (typeof window === "undefined" || IS_STAGING) return null;
-    const w = window as unknown as { gtag?: GtagFn };
-    return typeof w.gtag === "function" ? w.gtag : null;
+    const w = window as unknown as {
+        dataLayer?: unknown[];
+        gtag?: GtagFn;
+    };
+    if (typeof w.gtag === "function") return w.gtag;
+    // Queue events in dataLayer before gtag.js finishes loading (afterInteractive)
+    w.dataLayer = w.dataLayer || [];
+    w.gtag = function gtag() {
+        // eslint-disable-next-line prefer-rest-params
+        w.dataLayer!.push(arguments);
+    };
+    return w.gtag;
 }
 
 function sendEvent(name: string, params?: Record<string, unknown>): void {

@@ -6,6 +6,10 @@ import type { MarketplaceConfig } from "@/lib/api";
 import { apiPrefix, apiURL } from "@/lib/api/base";
 import NextTopLoader from 'nextjs-toploader';
 import type { Metadata } from "next";
+import Script from "next/script";
+
+const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "G-7SD5M6FJC8";
+const isStaging = process.env.NEXT_PUBLIC_ENV === "staging";
 
 // Vendored fonts (self-hosted via @fontsource), replaces next/font/google,
 // which fails to build behind networks that block fonts.gstatic.com.
@@ -82,6 +86,22 @@ export default async function RootLayout({
                 <link rel="preload" as="image" href="/gradient/hero.png" fetchPriority="high" />
             </head>
             <body className="min-h-screen flex flex-col">
+                {!isStaging && GA_MEASUREMENT_ID ? (
+                    <>
+                        <Script
+                            src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
+                            strategy="afterInteractive"
+                        />
+                        <Script id="google-analytics" strategy="afterInteractive">
+                            {`
+                                window.dataLayer = window.dataLayer || [];
+                                function gtag(){dataLayer.push(arguments);}
+                                gtag('js', new Date());
+                                gtag('config', '${GA_MEASUREMENT_ID}');
+                            `}
+                        </Script>
+                    </>
+                ) : null}
                 <NextTopLoader color="#9B2FC9" showSpinner={false} speed={300} shadow="0 0 10px #9B2FC9,0 0 5px #9B2FC9" />
                 <Provider initialMarketplaceConfig={initialMarketplaceConfig}>
                     <Navbar />

@@ -9,11 +9,11 @@ export const auth = createAuthClient({
             if (e.error?.status === 401 || e.error?.message === "Failed to get session") return;
 
             if (e.error?.status === 429) {
-                toast.error("Too many requests. Please try again later.");
+                toast.error("Too many requests. Please try again later.", { id: "auth-rate-limit" });
             } else if (e.error?.message) {
-                toast.error(e.error.message);
+                toast.error(e.error.message, { id: "auth-error" });
             } else {
-                toast.error("Network error: Could not reach the backend server.");
+                toast.error("Network error: Could not reach the backend server.", { id: "auth-network-error" });
             }
         },
     },

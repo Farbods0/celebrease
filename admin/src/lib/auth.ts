@@ -8,12 +8,14 @@ const API_URL = import.meta.env.VITE_APP_SERVER || "https://celebrease-backend-p
 export const auth = createAuthClient({
     fetchOptions: {
         onError(e) {
+            if (e.error?.status === 401 || e.error?.message === "Failed to get session") return;
+
             if (e.error?.status === 429) {
-                toast.error("Too many requests. Please try again later.");
+                toast.error("Too many requests. Please try again later.", { id: "auth-rate-limit" });
             } else if (e.error?.message) {
-                toast.error(e.error.message);
+                toast.error(e.error.message, { id: "auth-error" });
             } else {
-                toast.error("Network error: Could not reach the backend server.");
+                toast.error("Network error: Could not reach the backend server.", { id: "auth-network-error" });
             }
         },
     },

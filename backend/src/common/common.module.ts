@@ -74,7 +74,32 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
                         },
                     },
                     trustedOrigins: configService.get<string>("client")?.split(",") || [],
+                    rateLimit: {
+                        enabled: true,
+                        window: 60,
+                        max: 300,
+                        customRules: {
+                            "/get-session": false,
+                            "/sign-in/*": { window: 60, max: 30 },
+                            "/sign-up/*": { window: 60, max: 20 },
+                            "/forget-password/*": { window: 60, max: 10 },
+                            "/request-password-reset": { window: 60, max: 10 },
+                            "/send-verification-email": { window: 60, max: 10 },
+                        },
+                    },
                     advanced: {
+                        ipAddress: {
+                            ipAddressHeaders: ["cf-connecting-ip", "x-real-ip", "x-forwarded-for"],
+                            trustedProxies: [
+                                "10.0.0.0/8",
+                                "172.16.0.0/12",
+                                "192.168.0.0/16",
+                                "100.64.0.0/10",
+                                "127.0.0.1/32",
+                                "::1/128",
+                                "fc00::/7",
+                            ],
+                        },
                         // Production (HTTPS): cross-site cookies require sameSite=none + secure.
                         // Development (HTTP localhost): secure=true cookies are silently dropped by
                         // the browser, so we must use sameSite=lax + secure=false.

@@ -32,16 +32,25 @@ function RouteComponent() {
                     onSuccess: async ({ data }) => {
                         if (!data.user.emailVerified) {
                             navigate({ to: "/verification", search: { user: data.user.email, type: "signup" } });
-                        } else if (data.user.role !== "admin" && data.user.role !== "superadmin") {
+                        } else if (
+                            data.user.role !== "admin" &&
+                            data.user.role !== "superadmin" &&
+                            data.user.role !== "developer"
+                        ) {
                             await auth.signOut();
-                            toast.error("Only admins can access the admin portal.");
+                            toast.error("Only staff accounts (Super User, Developer, Admin) can access the admin portal.", {
+                                id: "auth-error",
+                            });
                             navigate({ to: "/signin" });
                         } else {
                             navigate({ to: "/" });
                         }
                     },
                     onError: ({ error }) => {
-                        toast.error(error.message ?? "Invalid email or password. Please try again.");
+                        if (error.status === 429) return;
+                        toast.error(error.message ?? "Invalid email or password. Please try again.", {
+                            id: "auth-error",
+                        });
                     },
                 },
             );
